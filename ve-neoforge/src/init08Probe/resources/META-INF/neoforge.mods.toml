@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="ve_init08_probe"
+version="0.1.0"
+displayName="VE INIT-08 acceptance probe"
+description="Disposable, synthetic integration fixtures. Do not install on an operational server."
+
+[[dependencies.ve_init08_probe]]
+modId="ldlib2"
+type="required"
+versionRange="[2.2.48]"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.ve_init08_probe]]
+modId="jei"
+type="optional"
+versionRange="[19.76.1.484]"
+ordering="AFTER"
+side="CLIENT"
+
+[[dependencies.ve_init08_probe]]
+modId="squaremap"
+type="optional"
+versionRange="[1.3.2]"
+ordering="AFTER"
+side="SERVER"

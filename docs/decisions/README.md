@@ -11,6 +11,7 @@
 | ADR-001 | [Gradle 三模块构建与单 JAR 发布](0001-gradle-multi-project.md) | Accepted |
 | ADR-002 | [自动化测试与持续集成](0002-automated-testing-and-ci.md) | Accepted |
 | ADR-003 | [SQLite 连接、事务及开发期 Schema](0003-sqlite-persistence.md) | Accepted |
+| ADR-004 | [第三方模组、整合包与探针边界](0004-third-party-integration.md) | Accepted |
 
 ## 模板（复制后编号）
 

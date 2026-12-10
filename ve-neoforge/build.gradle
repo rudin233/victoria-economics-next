@@ -97,6 +97,10 @@ dependencies {
 tasks.named('test', Test).configure {
     workingDir layout.buildDirectory
 
+    def packs = rootProject.layout.projectDirectory.dir('modpack/manifests')
+    inputs.dir(packs).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty 've.modpackLocks', packs.asFile.absolutePath
+
     def releaseJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
     inputs.file(releaseJar).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty 've.releaseJar', releaseJar.get().asFile.absolutePath
@@ -107,6 +111,10 @@ tasks.named('test', Test).configure {
         inputs.files(classes).withPathSensitivity(PathSensitivity.RELATIVE)
         systemProperty "ve.architecture.${module}", classes.get().asFile.absolutePath
     }
+}
+
+if (providers.gradleProperty('veProbeMods').isPresent()) {
+    apply from: rootProject.file('modpack/probe.gradle')
 }
 
 def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {

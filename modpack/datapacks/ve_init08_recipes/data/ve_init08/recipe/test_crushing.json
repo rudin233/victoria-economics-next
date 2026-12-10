@@ -1,0 +1,6 @@
+{
+  "type": "create:crushing",
+  "ingredients": [{"item": "minecraft:blue_glazed_terracotta"}],
+  "processing_time": 40,
+  "results": [{"id": "minecraft:blue_dye"}]
+}

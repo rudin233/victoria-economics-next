@@ -1,0 +1,11 @@
+{
+  "init08.probe.status": "INIT-08 synthetic server count: %s",
+  "init08.probe.refresh": "Request server refresh",
+  "init08.probe.denied": "INIT-08 synthetic counter: operator permission required",
+  "init08.probe.invalid": "Rejected: use 1–9 and 1–16 ASCII letters",
+  "init08.probe.failed": "Simulated failure",
+  "init08.probe.duplicate": "Duplicate request ignored",
+  "init08.probe.accepted": "Synthetic request accepted",
+  "init08.probe.inputs": "Inputs",
+  "init08.probe.rows": "Test rows"
+}

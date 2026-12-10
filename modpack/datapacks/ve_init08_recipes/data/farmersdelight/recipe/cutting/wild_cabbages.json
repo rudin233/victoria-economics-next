@@ -1,0 +1,6 @@
+{
+  "type": "farmersdelight:cutting",
+  "ingredients": [{"item": "farmersdelight:wild_cabbages"}],
+  "result": [{"item": {"count": 2, "id": "farmersdelight:cabbage_seeds"}}],
+  "tool": [{"type": "farmersdelight:item_ability", "action": "knife_dig"}, {"tag": "c:tools/knife"}]
+}

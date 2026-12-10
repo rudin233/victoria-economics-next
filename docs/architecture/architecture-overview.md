@@ -19,7 +19,7 @@ flowchart TD
 
 依赖箭头是编译依赖，不是业务调用顺序。core 定义需要的端口，外层实现并在启动阶段组装。不得通过静态全局容器隐藏反向依赖。
 
-当前环境为 Java 21、Minecraft 1.21.1、NeoForge 21.1.268、Gradle 9.2.1、ModDevGradle 2.0.150、Parchment 2024.11.17（MC 1.21.1）。版本以[版本目录](../../gradle/libs.versions.toml)和 [Wrapper 配置](../../gradle/wrapper/gradle-wrapper.properties)为准。开发运行使用 `additionalRuntimeClasspath`，发布使用 `jarJar`。两个内部库具有独立的 Java 模块名，并嵌入单一 VE 发布 JAR。测试依赖不打入产物。SQLite JDBC 接入后须重新验证依赖、驱动发现和原生库加载。详见[多模块构建 ADR](../decisions/0001-gradle-multi-project.md)。
+当前环境为 Java 21、Minecraft 1.21.1、NeoForge 21.1.268、Gradle 9.2.1、ModDevGradle 2.0.150、Parchment 2024.11.17（MC 1.21.1）。版本以[版本目录](../../gradle/libs.versions.toml)和 [Wrapper 配置](../../gradle/wrapper/gradle-wrapper.properties)为准。开发运行使用 `additionalRuntimeClasspath`，发布使用 `jarJar`。两个内部库具有独立的 Java 模块名，并与 SQLite JDBC 一起嵌入单一 VE 发布 JAR。INIT-07 自动化已验证打包后的驱动发现及原生库加载，独立游戏服务端发布 JAR 已获负责人确认。详见[多模块构建 ADR](../decisions/0001-gradle-multi-project.md)和[验收记录](../testing/INIT-08-acceptance.md)。
 
 ## 2. 领域与软件包
 
@@ -59,7 +59,7 @@ flowchart TD
 | 世界、实体库存、Create 机器 | Minecraft / Create 存档 |
 | 区域保护 | YAWP（待适配验收） |
 | 经济主体、人口、合同、市场、金融 | VE 对应领域及其持久化 |
-| 货币账户 | 通过安全验收的经济基础设施 |
+| 货币账户 | VE 自研统一货币账本 |
 | 经济库存 | Inventory 领域 |
 | 注册物品和配方 | Minecraft Registry / 生效配方 |
 | 地图、Wiki、缓存 | 派生展示，不是资产权威 |
@@ -70,6 +70,6 @@ SQLite + JDBC + WAL，优先在同一数据库内保留频繁联动的经济数�
 
 ## 5. 技术集成与后续边界
 
-YAWP、Create、Farmer's Delight、LDLib2、JEI 已选型但需要实际兼容验收；squaremap 优先，OpenMap 和 Economy Core 为待验证候选。候选设备、工序和启用条件留待专项设计。未经批准不得开放首期农业自动化。Web 与游戏共享同一权威业务运行实例，不直接写账本；地图/Wiki 仅维护展示与知识。
+YAWP、Create、Farmer's Delight、LDLib2、JEI 和 squaremap 的发布文件已锁定，负责人已确认稳定包基础联机和主体模组基础功能。OpenMap、Sable 和 Create: Aeronautics 使用隔离实验配置。候选设备、工序及启用条件留待专项设计。未经批准不得开放首期农业自动化。Web 与游戏共享同一权威业务运行实例，地图/Wiki 负责展示与知识。见[第三方集成规范](VE-Mod-Integration-Design-v1.0.md)。
 
-独立服务端发布 JAR 加载延期至 INIT-08；其他候选依赖、跨资源安全、真实服务器性能均需专项验收。不得将本架构文档视为实现完成证明。
+INIT-04 独立服务端发布 JAR 加载与 INIT-07 游戏内持久化验证均已由负责人在 INIT-08.5 确认通过。跨资源安全和真实服务器性能也须专项验收。见[人工验收指南](../testing/INIT-08-acceptance.md)。

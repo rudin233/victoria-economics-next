@@ -1,0 +1,42 @@
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+
+def packLock = new JsonSlurper().parse(rootProject.file('modpack/manifests/stable.json'))
+def upstream = rootProject.file(providers.gradleProperty('veProbeMods').get())
+def versions = [
+        ldlib2: libs.versions.probe.ldlib.get(),
+        jei: libs.versions.probe.jei.get(),
+        squaremap: libs.versions.probe.squaremap.get()
+]
+def probeJars = versions.collectEntries { id, version ->
+    def entry = packLock.files.find { it.mods[id] == version }
+    if (entry == null) {
+        throw new GradleException("Probe API version does not match the modpack lock: ${id} ${version}")
+    }
+    def jarFile = new File(upstream, entry.file)
+    if (!jarFile.isFile() || HexFormat.of().formatHex(MessageDigest.getInstance('SHA-512')
+            .digest(jarFile.bytes)) != entry.sha512) {
+        throw new GradleException("Missing or unverified probe API JAR: ${jarFile}. Run modpack/manage.py fetch.")
+    }
+    [(id): jarFile]
+}
+
+def probe = sourceSets.create('init08Probe')
+neoForge.addModdingDependenciesTo(probe)
+
+def nestedApis = tasks.register('extractInit08ProbeApis', Sync) {
+    from(zipTree(probeJars.ldlib2)) {
+        include 'META-INF/jarjar/taffy-*.jar', 'META-INF/jarjar/yoga-*.jar'
+    }
+    into layout.buildDirectory.dir('init08-probe/apis')
+}
+dependencies.add(probe.compileOnlyConfigurationName, files(probeJars.values()))
+dependencies.add(probe.compileOnlyConfigurationName,
+        fileTree(layout.buildDirectory.dir('init08-probe/apis')) { include '**/*.jar' }.builtBy(nestedApis))
+
+tasks.register('init08ProbeJar', Jar) {
+    description = 'Builds a separate, disposable INIT-08 acceptance companion mod.'
+    archiveBaseName = 've-init08-probe'
+    destinationDirectory = layout.buildDirectory.dir('init08-probe')
+    from(probe.output)
+}

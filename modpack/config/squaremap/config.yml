@@ -1,0 +1,12 @@
+config-version: 2
+settings:
+  update-checker: false
+  web-address: http://127.0.0.1:8080
+  internal-webserver:
+    enabled: true
+    bind: 127.0.0.1
+    port: 8080
+world-settings:
+  default:
+    player-tracker:
+      enabled: false

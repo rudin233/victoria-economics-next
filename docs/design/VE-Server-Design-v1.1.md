@@ -59,9 +59,9 @@ VE 是一套以真实玩家参与社会分工、生产、经营、交易、建�
 
 ### 3.2 模组清单
 
-以下版本为此前调查得到的初始测试候选，不是最终锁定版本，本文未重新查询发行记录或执行兼容性测试。
+下表对应 INIT-08 的[稳定锁](../../modpack/manifests/stable.json)和[实验锁](../../modpack/manifests/experiments.json)。两个清单记录确切发布文件及传递依赖；实际游戏结果以[验收记录](../testing/INIT-08-acceptance.md)为准。
 
-| 模组 | 初始候选版本 | 用途 | 状态 | 源码或项目入口 |
+| 模组 | 锁定测试版本 | 用途 | 状态 | 源码或项目入口 |
 |---|---|---|---|---|
 | YAWP | 0.6.3-beta4 | 三维区域与空间权限 | 已选型，待兼容验收 | [GitHub](https://github.com/Z0rdak/Yet-Another-World-Protector) |
 | LDLib2 | 2.2.48 | 游戏内经济管理 UI | 已选型 | [GitHub](https://github.com/Low-Drag-MC/LDLib2) |
@@ -69,10 +69,11 @@ VE 是一套以真实玩家参与社会分工、生产、经营、交易、建�
 | Farmer's Delight | 1.3.4 | 农业与食品内容 | 已选型 | [GitHub](https://github.com/vectorwing/FarmersDelight) |
 | JEI | 19.76.1.484 | 物品与工业配方查询 | 已选型 | [GitHub](https://github.com/mezz/JustEnoughItems) |
 | squaremap | 1.3.2 | 二维网页地图及经济地理图层 | 优先采用 | [GitHub](https://github.com/jpenilla/squaremap) |
-| OpenMap | 0.0.2 | 游戏内地图、自定义图层 | 实验性候选，待源码和运行验收 | [Modrinth](https://modrinth.com/mod/open-map) |
-| Economy Core | 1.0.0 | 账户及经济事务基础设施 | 优先验证，未最终锁定 | [GitHub](https://github.com/ArrivedBog593/EconomyCore) |
+| OpenMap | 0.0.2 | 游戏内地图、自定义图层 | 隔离实验，服务端权限投影待解决 | [GitHub](https://github.com/kubabin/OpenMap) |
+| Sable | 2.0.6 | 载具及移动结构 | 隔离实验，权限与性能待测 | [Modrinth](https://modrinth.com/mod/sable/version/fg9dTRz9) |
+| Create: Aeronautics | 1.3.3 | 玩家驾驶机械载具 | 隔离实验，联合加载待测 | [Modrinth](https://modrinth.com/mod/create-aeronautics/version/demX2roU) |
 
-不应将所有整合包模组都设置为 VE 编译期强依赖。仅对确实需要调用 API 的组件设置相应依赖，明确客户端、服务端及可选集成边界。OpenMap 源码此前未完成直接核查；若无法满足公开源码、稳定性与地图接口要求，考虑 VoxelMap Updated 等备选，但须遵守许可证及源码要求。不得因游戏内地图未锁定而阻塞主体开发。
+仅对确实需要调用 API 的组件设置编译依赖，并明确客户端、服务端及可选集成边界。OpenMap 的客户端图层 API 已定位，正式投影须有服务端授权和隔离证据；游戏内地图实验不阻塞主体开发。货币账户由 VE 自研统一账本负责，Economy Core 不进入依赖清单。
 
 ### 3.3 暂缓事项
 
@@ -214,7 +215,7 @@ flowchart TB
     Core --> Ports[业务端口]
     Ports --> Adapters[模组及持久化适配器]
     Adapters --> MC[Minecraft / YAWP / Create]
-    Adapters --> DB[SQLite / 经济事务基础设施]
+    Adapters --> DB[SQLite / VE 经济事务基础设施]
     Core --> Read[派生查询与统计]
     Read --> Map[squaremap / 游戏内地图]
     Read --> Web
@@ -296,7 +297,7 @@ Victoria-Economics/
 | 世界、方块、背包、机器 | Minecraft / Create 存档 |
 | 区域空间和保护权限 | YAWP |
 | 经济主体、人口、就业、合同、市场、金融 | VE 持久化层 |
-| 货币账户 | 通过验收的经济事务基础设施 |
+| 货币账户 | VE 自研统一货币账本 |
 | 经济库存 | VE Inventory 领域 |
 | 物品和配方 | Minecraft Registry / 生效配方数据 |
 | 地图、Wiki、网页行情缓存 | 派生数据，不是资产权威源 |
@@ -312,7 +313,7 @@ Victoria-Economics/
 
 事务性 Outbox 用于重要事件的可靠发布；消费者须能够处理重复投递。普通事务能解决的问题不引入复杂 Saga。SQLite 事务不覆盖世界存档或第三方模组独立数据库；跨资源安全不能仅靠一个数据库事务或单线程保证。若无法实现安全的跨资源交割，应限制相关功能，不能以无恢复记录的先扣钱后发货方式上线。
 
-Economy Core 必须专项验证：非玩家账户、资金预留、多账户结算、幂等、异常恢复、跨资产事务及线程约束。验收失败时重新评估适配或替代方案。COCAserver 实际持久化代码及连接生命周期尚未在本轮重新核对，工程阶段应对照实际源码。
+VE 统一货币账本实现后须专项验证非玩家账户、资金预留、多账户结算、幂等、异常恢复、跨资产事务及线程约束。SQLite 基础设施和验证边界见[持久化设计](../architecture/VE-Persistence-Design-v1.0.md)。
 
 ### 8.4 测试体系（已确认）
 
@@ -427,8 +428,8 @@ Vue 3、TypeScript、Vite、Element Plus、ECharts、Lightweight Charts、Javali
 | 风险或待定项 | 下一步处理 |
 |---|---|
 | YAWP Beta 与 Create 移动机械、自动化、容器权限 | 实际兼容与绕过测试 |
-| Economy Core 的非玩家账户及跨资产事务 | 专项验收，失败则重新评估 |
-| OpenMap Alpha、源码及图层 API | 核验源码、许可证、功能、服务器限制 |
+| VE 账本的非玩家账户及跨资产事务 | 账本实现后专项验收 |
+| OpenMap Alpha 的图层授权与服务器限制 | 在隔离实验实例中验证公开客户端图层和网络边界 |
 | 多模块 JAR 与依赖加载 | 开发及发布环境均测试 |
 | COCAserver 持久化细节 | 对照实际源码，验证 VE 采用方式 |
 | 外部 API 线程安全 | 逐项确定调度适配、避免阻塞与死锁 |

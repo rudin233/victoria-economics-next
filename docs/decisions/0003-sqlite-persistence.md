@@ -18,4 +18,4 @@
 
 ## 驱动与验证
 
-Xerial SQLite JDBC 3.53.4.0 从版本目录取得，保留内嵌原生库及许可证。开发和发布分别使用 ModDevGradle 的 `additionalRuntimeClasspath` 与 `jarJar`，游戏已有 SLF4J 不另行打包。自动化覆盖真实 SQLite 文件、崩溃子进程及从发布包提取的模块路径。开发环境游戏启停与独立服务端发布 JAR 加载均合并至 INIT-08 人工整合验收，目前待验收。
+Xerial SQLite JDBC 3.53.4.0 从版本目录取得，保留内嵌原生库及许可证。开发和发布分别使用 ModDevGradle 的 `additionalRuntimeClasspath` 与 `jarJar`，游戏已有 SLF4J 不另行打包。自动化覆盖真实 SQLite 文件、崩溃子进程及从发布包提取的模块路径。负责人在 INIT-08 确认独立服务端发布 JAR 加载及游戏内数据库初始化、正常关闭和同世界重启保留。

@@ -40,6 +40,6 @@
 - Windows 根工程：`.\gradlew.bat clean build`。
 - 独立测试：`:ve-core:test`、`:ve-persistence:test`、`:ve-neoforge:test`。
 - 人工游戏启动任务：`:ve-neoforge:runClient`、`:ve-neoforge:runServer`。
-- INIT-08 待验收：最终发布 JAR 在独立 NeoForge 服务端加载；不得提前宣称通过。
+- INIT-08 最低人工验收已完成，后续范围见[验收记录](docs/testing/INIT-08-acceptance.md)。
 
 当前规则的详细解释见 `docs/`；本文件不取代用户对具体业务的批准。

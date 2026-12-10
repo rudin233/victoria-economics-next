@@ -1,0 +1,379 @@
+{
+  "minecraft": "1.21.1",
+  "neoforge": "21.1.268",
+  "java": 21,
+  "files": [
+    {
+      "name": "Sable",
+      "stage": "vehicles",
+      "sides": [
+        "client",
+        "server"
+      ],
+      "version": "2.0.6+mc1.21.1",
+      "release": "https://modrinth.com/project/sable/version/fg9dTRz9",
+      "source": "https://github.com/ryanhcode/sable",
+      "license": "LicenseRef-PolyForm-Shield-License-1.0.0",
+      "license_url": "https://github.com/ryanhcode/sable/blob/main/LICENSE.md",
+      "file": "sable-neoforge-1.21.1-2.0.6.jar",
+      "url": "https://cdn.modrinth.com/data/T9PomCSv/versions/fg9dTRz9/sable-neoforge-1.21.1-2.0.6.jar",
+      "sha512": "76d293ce751a01cb9c095a3659b0a41e03e005480bc9d76dfdc73ec7c2eabf7923740c7b077921d42616673c496cd5143569f2085ddcebe174fd91d81e2a04b8",
+      "mods": {
+        "sable": "2.0.6",
+        "sablecompanion": "1.6.0",
+        "veil": "4.3.2"
+      },
+      "embedded": [
+        [
+          "dev.ryanhcode.sable-companion:sable-companion-common-1.21.1",
+          "1.6.0",
+          "[1.6.0,)"
+        ],
+        [
+          "dev.ryanhcode.sable:sable_rapier",
+          "2.0.6",
+          "[2.0.6,)"
+        ],
+        [
+          "foundry.veil:veil-neoforge-1.21.1",
+          "4.3.2",
+          "[4.3.2,)"
+        ],
+        [
+          "gg.moonflower:molang-compiler",
+          "3.1.1.19",
+          "[3.1.1.19,)"
+        ],
+        [
+          "io.github.ocelot:glsl-processor",
+          "0.2.3",
+          "[0.2.3,)"
+        ]
+      ],
+      "dependencies": [
+        [
+          "sable",
+          "neoforge",
+          "required",
+          "[21.1.228,)",
+          "both"
+        ],
+        [
+          "sable",
+          "minecraft",
+          "required",
+          "[1.21.1]",
+          "both"
+        ],
+        [
+          "sable",
+          "flywheel",
+          "optional",
+          "[1.0.6,)",
+          "client"
+        ],
+        [
+          "sable",
+          "create",
+          "optional",
+          "[6.0.10,6.1.0)",
+          "client"
+        ],
+        [
+          "sable",
+          "sablecompanion",
+          "incompatible",
+          "(1.6.0,)",
+          "both"
+        ],
+        [
+          "sable",
+          "sodium",
+          "incompatible",
+          "(,0.8.12-alpha.2+mc1.21.1)",
+          "both"
+        ],
+        [
+          "sable",
+          "scalablelux",
+          "incompatible",
+          "*",
+          "both"
+        ],
+        [
+          "sablecompanion",
+          "neoforge",
+          "required",
+          "[21.1.80,)",
+          "both"
+        ],
+        [
+          "sablecompanion",
+          "minecraft",
+          "required",
+          "[1.21.1,)",
+          "both"
+        ],
+        [
+          "veil",
+          "neoforge",
+          "required",
+          "[21.1.1,)",
+          "both"
+        ],
+        [
+          "veil",
+          "minecraft",
+          "required",
+          "[1.21.1,1.21.3]",
+          "both"
+        ],
+        [
+          "veil",
+          "rubidium",
+          "incompatible",
+          "*",
+          "both"
+        ],
+        [
+          "veil",
+          "embeddium",
+          "incompatible",
+          "*",
+          "both"
+        ],
+        [
+          "veil",
+          "celeritas",
+          "incompatible",
+          "*",
+          "both"
+        ],
+        [
+          "veil",
+          "sodium",
+          "optional",
+          "[0.8.12-alpha.2+mc1.21.1,)",
+          "both"
+        ],
+        [
+          "veil",
+          "imguimc",
+          "optional",
+          "[1.1.0,2.0.0)",
+          "both"
+        ]
+      ]
+    },
+    {
+      "name": "Create: Aeronautics",
+      "stage": "vehicles",
+      "sides": [
+        "client",
+        "server"
+      ],
+      "version": "1.3.3+mc1.21.1",
+      "release": "https://modrinth.com/project/create-aeronautics/version/demX2roU",
+      "source": "https://github.com/Creators-of-Aeronautics/Simulated-Project",
+      "license": "LicenseRef-Simulated-Project-License",
+      "license_url": "https://github.com/Creators-of-Aeronautics/Simulated-Project/blob/main/LICENSE.md",
+      "file": "create-aeronautics-bundled-1.21.1-1.3.3.jar",
+      "url": "https://cdn.modrinth.com/data/oWaK0Q19/versions/demX2roU/create-aeronautics-bundled-1.21.1-1.3.3.jar",
+      "sha512": "e28026fd6447b997f2c9b81c1d939094cf26c5c8572c6194b65282106f17257729efaecec670d0f2c84c6d7b2160102b08abb4e5822cf0fc01a4f4c74e5640a8",
+      "mods": {
+        "aeronautics_bundled": "1.3.3",
+        "aeronautics": "1.3.3",
+        "offroad": "1.3.3",
+        "simulated": "1.3.3"
+      },
+      "embedded": [
+        [
+          "dev.eriksonn.aeronautics:aeronautics-neoforge-1.21.1",
+          "1.3.3",
+          "[1.3.3,)"
+        ],
+        [
+          "dev.ryanhcode.offroad:offroad-neoforge-1.21.1",
+          "1.3.3",
+          "[1.3.3,)"
+        ],
+        [
+          "dev.simulated_team.simulated:simulated-neoforge-1.21.1",
+          "1.3.3",
+          "[1.3.3,)"
+        ]
+      ],
+      "dependencies": [
+        [
+          "aeronautics_bundled",
+          "neoforge",
+          "required",
+          "[21.1.247,)",
+          "both"
+        ],
+        [
+          "aeronautics_bundled",
+          "minecraft",
+          "required",
+          "[1.21.1]",
+          "both"
+        ],
+        [
+          "aeronautics",
+          "neoforge",
+          "required",
+          "[21.1.247,)",
+          "both"
+        ],
+        [
+          "aeronautics",
+          "minecraft",
+          "required",
+          "[1.21.1]",
+          "both"
+        ],
+        [
+          "aeronautics",
+          "create",
+          "required",
+          "[6.0.10,)",
+          "both"
+        ],
+        [
+          "aeronautics",
+          "sable",
+          "required",
+          "[2.0.0,3.0.0)",
+          "both"
+        ],
+        [
+          "aeronautics",
+          "simulated",
+          "required",
+          "[1.3.3,)",
+          "both"
+        ],
+        [
+          "aeronautics",
+          "jei",
+          "optional",
+          "[19.21.0.247,)",
+          "client"
+        ],
+        [
+          "offroad",
+          "neoforge",
+          "required",
+          "[21.1.247,)",
+          "both"
+        ],
+        [
+          "offroad",
+          "minecraft",
+          "required",
+          "[1.21.1]",
+          "both"
+        ],
+        [
+          "offroad",
+          "create",
+          "required",
+          "[6.0.10,)",
+          "both"
+        ],
+        [
+          "offroad",
+          "sable",
+          "required",
+          "[2.0.0,3.0.0)",
+          "both"
+        ],
+        [
+          "offroad",
+          "simulated",
+          "required",
+          "[1.3.3,)",
+          "both"
+        ],
+        [
+          "simulated",
+          "neoforge",
+          "required",
+          "[21.1.247,)",
+          "both"
+        ],
+        [
+          "simulated",
+          "minecraft",
+          "required",
+          "[1.21.1]",
+          "both"
+        ],
+        [
+          "simulated",
+          "create",
+          "required",
+          "[6.0.10,)",
+          "both"
+        ],
+        [
+          "simulated",
+          "flywheel",
+          "required",
+          "[1.0.6,)",
+          "client"
+        ],
+        [
+          "simulated",
+          "sable",
+          "required",
+          "[2.0.0,3.0.0)",
+          "both"
+        ],
+        [
+          "simulated",
+          "jei",
+          "optional",
+          "[19.21.0.247,)",
+          "client"
+        ]
+      ]
+    },
+    {
+      "name": "OpenMap",
+      "stage": "openmap",
+      "sides": [
+        "client",
+        "server"
+      ],
+      "version": "0.0.2",
+      "release": "https://modrinth.com/project/open-map/version/KLy483n5",
+      "source": "https://github.com/kubabin/OpenMap",
+      "license": "MIT",
+      "license_url": null,
+      "file": "openmap-0.0.2.jar",
+      "url": "https://cdn.modrinth.com/data/LDAFnEpQ/versions/KLy483n5/openmap-0.0.2.jar",
+      "sha512": "fdc89e76034cb28a41bd9cdc0e74f746dffef8a4efc5df68adfb2e84f828e40b5792408f2207a7048f8fea58dcea348c2c48b5193f3244136a1f417d158d80cd",
+      "mods": {
+        "openmap": "0.0.2"
+      },
+      "embedded": [],
+      "dependencies": [
+        [
+          "openmap",
+          "neoforge",
+          "required",
+          "[21,)",
+          "both"
+        ],
+        [
+          "openmap",
+          "minecraft",
+          "required",
+          "[1.21.1]",
+          "both"
+        ]
+      ]
+    }
+  ]
+}

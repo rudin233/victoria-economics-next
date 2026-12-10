@@ -1,0 +1,11 @@
+{
+  "init08.probe.status": "INIT-08 服务端测试计数：%s",
+  "init08.probe.refresh": "请求服务端刷新",
+  "init08.probe.denied": "INIT-08 测试计数：需要管理员权限",
+  "init08.probe.invalid": "已拒绝：输入 1 到 9 的单个数字及 1 到 16 个英文字母",
+  "init08.probe.failed": "模拟请求失败",
+  "init08.probe.duplicate": "已忽略重复请求",
+  "init08.probe.accepted": "测试请求已接受",
+  "init08.probe.inputs": "输入",
+  "init08.probe.rows": "测试列表"
+}

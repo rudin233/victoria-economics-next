@@ -92,25 +92,16 @@ The GameTest server requires registered game tests. DataGen writes to
 
 - Development client and dedicated server startup passed.
 - The packaged mod JAR loaded in a standalone NeoForge 21.1.268 client.
-- **Pending in INIT-08** — load the packaged mod JAR in a standalone NeoForge
-  21.1.268 dedicated server and verify the mod initialization and server `Done`
-  messages.
+- The project owner confirmed release JAR loading on a standalone NeoForge dedicated server during INIT-08.
 
 ## SQLite persistence
 
 From the repository root, run `.\gradlew.bat :ve-persistence:test :ve-neoforge:test`
 for the file-backed SQLite and packaged-driver tests. Neither task starts a game.
 
-The project owner deferred INIT-07 game verification to the INIT-08 integration
-acceptance. The checks below are pending, including standalone server loading
-of the release JAR.
-
-During INIT-08, run `.\gradlew.bat :ve-neoforge:runServer` in a disposable
-development world. Check for `Victoria Economics database ready`, confirm that
-the logged path is `victoria_economics/ve-economy.sqlite` under that world's save
-directory, then stop the server and check for `Victoria Economics database closed`.
-Restart the same world and confirm that the existing database opens successfully.
-A client-only launch must leave the server database untouched.
+The project owner confirmed SQLite initialization, clean shutdown and same-world
+state preservation after restart during INIT-08. See the [acceptance record](docs/testing/INIT-08-acceptance.md)
+for the scope of this verification.
 
 Development worlds use the current SQL schema. For a confirmed schema change,
 stop the server and preserve the existing database and related files before
@@ -121,11 +112,22 @@ the server stopped and verify the persisted state before removing the marker.
 If writing the marker failed, the original error contains the marker failure
 and the same offline verification is required. [Persistence design](docs/architecture/VE-Persistence-Design-v1.0.md)
 
+## INIT-08 mod integration
+
+The repository pins the Minecraft 1.21.1 / NeoForge 21.1.268 mod files by SHA-512
+and stages client and server packs separately. Sable, Create: Aeronautics, and
+OpenMap have isolated experiment profiles. See the [modpack installation guide](modpack/README.md)
+and the [INIT-08 acceptance record](docs/testing/INIT-08-acceptance.md) for
+verification commands and the owner's checks. The standalone release server,
+SQLite restart persistence and stable pack client/server baseline passed.
+Specialized behavior remains assigned to the relevant work areas.
+
 ## References
 
 - [Repository instructions for coding agents](AGENTS.md)
 - [Project design](docs/design/VE-Server-Design-v1.1.md)
 - [Architecture overview](docs/architecture/architecture-overview.md)
+- [Third-party mod integration design](docs/architecture/VE-Mod-Integration-Design-v1.0.md)
 - [Architecture decision records](docs/decisions/README.md)
 - [Java coding conventions](docs/development/coding-conventions.md)
 - [Development workflow](docs/development/development-workflow.md)

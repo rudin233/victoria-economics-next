@@ -49,3 +49,5 @@ run/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+/modpack/run/
+/modpack/__pycache__/

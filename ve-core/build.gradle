@@ -2,6 +2,14 @@ plugins {
     id 'java-library'
 }
 
+dependencies {
+    testImplementation libs.jqwik
+}
+
+tasks.named('test', Test).configure {
+    systemProperty 'jqwik.database', layout.buildDirectory.file('jqwik-database').get().asFile.absolutePath
+}
+
 tasks.named('jar', Jar).configure {
     manifest {
         attributes('Automatic-Module-Name': 'com.bbmurloc.victoriaeconomics.core',

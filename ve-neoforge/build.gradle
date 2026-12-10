@@ -21,6 +21,8 @@ base {
 
 neoForge {
     version = libs.versions.neoforge.get()
+    // Make game and loader types available to ordinary JVM tests.
+    addModdingDependenciesTo sourceSets.test
 
     parchment {
         mappingsVersion = libs.versions.parchment.get()
@@ -72,6 +74,10 @@ configurations {
 dependencies {
     implementation project(':ve-core')
     implementation project(':ve-persistence')
+    testImplementation(libs.archunit) {
+        // Use Minecraft 1.21.1's pinned SLF4J API on the test classpath.
+        exclude group: 'org.slf4j', module: 'slf4j-api'
+    }
 
     // Minecraft 1.21.1 needs an explicit development classpath for Java libraries.
     additionalRuntimeClasspath project(':ve-core')
@@ -79,6 +85,17 @@ dependencies {
 
     jarJar project(':ve-core')
     jarJar project(':ve-persistence')
+}
+
+tasks.named('test', Test).configure {
+    workingDir layout.buildDirectory
+
+    // Point ArchUnit at each module's production bytecode, including modules with no classes yet.
+    [core: project(':ve-core'), persistence: project(':ve-persistence'), neoforge: project].each { module, owner ->
+        def classes = owner.layout.buildDirectory.dir('classes/java/main')
+        inputs.files(classes).withPathSensitivity(PathSensitivity.RELATIVE)
+        systemProperty "ve.architecture.${module}", classes.get().asFile.absolutePath
+    }
 }
 
 def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {

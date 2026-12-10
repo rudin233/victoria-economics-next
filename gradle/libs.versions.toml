@@ -4,6 +4,19 @@ minecraft = "1.21.1"
 neoforge = "21.1.268"
 parchment = "2024.11.17"
 moddev = "2.0.150"
+junit = "5.14.4"
+assertj = "3.27.7"
+jqwik = "1.9.3"
+archunit = "1.5.1"
+jacoco = "0.8.14"
+
+[libraries]
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+assertj = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+jqwik = { module = "net.jqwik:jqwik", version.ref = "jqwik" }
+archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
 
 [plugins]
 moddev = { id = "net.neoforged.moddev", version.ref = "moddev" }

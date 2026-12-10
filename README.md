@@ -30,6 +30,40 @@ Deploy `ve-neoforge/build/libs/victoria_economics-0.1.0.jar`. ModDevGradle embed
 both internal Java libraries in this mod JAR with Jar-in-Jar. The development
 runs receive the same libraries through `additionalRuntimeClasspath`.
 
+## Automated tests
+
+Gradle runs the three modules' tests on JUnit Platform. JUnit Jupiter runs
+unit tests, AssertJ provides assertions, jqwik runs generated property tests
+in `ve-core`, and ArchUnit checks bytecode dependencies from `ve-neoforge`.
+The Gradle `verifyModuleDependencies` tasks also check production compile
+and runtime dependency graphs as part of `check`.
+
+```powershell
+.\gradlew.bat :ve-core:test
+.\gradlew.bat :ve-persistence:test
+.\gradlew.bat :ve-neoforge:test
+.\gradlew.bat jacocoTestReport
+```
+
+For each module, Gradle writes HTML test reports to
+`build/reports/tests/test/index.html` and JUnit XML to `build/test-results/test/`.
+JaCoCo writes production-code coverage to `build/reports/jacoco/test/html/index.html`
+and `build/reports/jacoco/test/jacocoTestReport.xml`. Empty production modules
+have no classes to report, and there is no minimum coverage threshold.
+
+The architecture fixtures exercise both permitted and forbidden dependencies.
+The production bytecode check skips while both internal modules have no
+production classes. Once either module has classes, the check scans its
+compiled output. The Gradle dependency checks run even for empty modules.
+
+GitHub Actions runs `./gradlew clean build` on pushes to `main` and pull
+requests targeting `main`, using Java 21, the Wrapper, and the Gradle action's
+cache. It uploads test and coverage reports even when the build fails, when
+reports are available, and uploads the deployable Mod JAR on success.
+
+The automated tests use ordinary JVMs. Client, dedicated server, GameTest,
+and standalone installation checks are separate from the default build.
+
 ## Development runs
 
 After importing or reloading the Gradle project in IntelliJ IDEA, use the

@@ -1,0 +1,97 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+
+abstract class VerifyModuleDependencies extends DefaultTask {
+    @Input
+    abstract MapProperty<String, List<String>> getViolations()
+
+    @TaskAction
+    void verify() {
+        def messages = violations.get().collectMany { configuration, problems ->
+            problems.collect { "${configuration}: ${it}" }
+        }
+        if (messages) {
+            throw new GradleException("Production dependency constraints failed for ${path}:\n" + messages.join('\n'))
+        }
+    }
+
+    static List<String> checkGraph(ResolvedComponentResult root, Set<String> expectedProjects, boolean pureCore) {
+        Set<String> actualProjects = root.dependencies.findAll {
+            it instanceof ResolvedDependencyResult && !it.constraint && it.selected.id instanceof ProjectComponentIdentifier
+        }.collect { it.selected.id.projectPath }.toSet()
+
+        def problems = []
+        if (actualProjects != expectedProjects) {
+            problems.add("Expected direct project dependencies ${expectedProjects.sort()}, found ${actualProjects.sort()}".toString())
+        }
+
+        // These two modules must also reject forbidden external dependencies brought in transitively.
+        if (root.id.projectPath != ':ve-neoforge') {
+            def pending = [root] as ArrayDeque
+            def visited = [] as Set
+            while (!pending.isEmpty()) {
+                def component = pending.removeFirst()
+                if (!visited.add(component.id)) {
+                    continue
+                }
+                if (component.id instanceof ModuleComponentIdentifier && isForbidden(component.id, pureCore)) {
+                    problems.add("Forbidden dependency ${component.id.displayName}".toString())
+                }
+                component.dependencies.findAll { !it.constraint }.each { dependency ->
+                    if (dependency instanceof UnresolvedDependencyResult) {
+                        problems.add("Could not resolve ${dependency.requested.displayName}".toString())
+                    } else {
+                        pending.addLast(dependency.selected)
+                    }
+                }
+            }
+        }
+        return problems.unique().sort()
+    }
+
+    private static boolean isForbidden(ModuleComponentIdentifier module, boolean pureCore) {
+        def group = module.group.toLowerCase(Locale.ROOT)
+        def name = module.module.toLowerCase(Locale.ROOT)
+        if (group == 'net.minecraft' || group == 'com.mojang'
+                || group == 'net.neoforged' || group.startsWith('net.neoforged.')) {
+            return true
+        }
+        return pureCore && (
+                (group == 'org.xerial' && name == 'sqlite-jdbc')
+                || group == 'com.simibubi.create'
+                || group == 'com.lowdragmc.ldlib2'
+                || group in ['de.z0rdak', 'de.z0rdak.yawp']
+                || (group == 'maven.modrinth' && name in ['create', 'create-neoforge', 'yawp', 'ldlib2'])
+                || (group == 'curse.maven' && ['create-', 'yawp-', 'ldlib2-', 'yet-another-world-protector-'].any { name.startsWith(it) })
+        )
+    }
+}
+
+def allowedProjects = [
+        've-core'       : [] as Set,
+        've-persistence': [':ve-core'] as Set,
+        've-neoforge'   : [':ve-core', ':ve-persistence'] as Set
+]
+
+subprojects {
+    plugins.withId('java') {
+        def expected = allowedProjects[name]
+        def pureCore = name == 've-core'
+        def graphs = ['compileClasspath', 'runtimeClasspath'].collectEntries { configuration ->
+            [(configuration): configurations.getByName(configuration).incoming.resolutionResult.rootComponent.map { root ->
+                VerifyModuleDependencies.checkGraph(root, expected, pureCore)
+            }]
+        }
+        def verifyDependencies = tasks.register('verifyModuleDependencies', VerifyModuleDependencies) {
+            group = 'verification'
+            description = 'Checks production module edges and forbidden external dependencies.'
+            graphs.each { configuration, graph -> violations.put(configuration, graph) }
+        }
+        tasks.named('check').configure {
+            dependsOn verifyDependencies
+        }
+    }
+}

@@ -1,6 +1,13 @@
 name: Build
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -22,4 +29,21 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build with Gradle
-        run: ./gradlew build
+        run: ./gradlew clean build
+
+      - name: Upload test and coverage reports
+        if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-and-coverage-reports
+          path: |
+            ve-*/build/reports/tests/test/
+            ve-*/build/test-results/test/*.xml
+            ve-*/build/reports/jacoco/test/
+
+      - name: Upload Victoria Economics Mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: victoria-economics-mod
+          path: ve-neoforge/build/libs/victoria_economics-*.jar
+          if-no-files-found: error

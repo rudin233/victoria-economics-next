@@ -18,8 +18,40 @@ subprojects {
         tasks.withType(JavaCompile).configureEach {
             options.encoding = 'UTF-8'
         }
+
+        apply plugin: 'jacoco'
+
+        repositories {
+            mavenCentral()
+        }
+
+        dependencies {
+            testImplementation platform(libs.junit.bom)
+            testImplementation libs.junit.jupiter
+            testImplementation libs.assertj
+            testRuntimeOnly libs.junit.launcher
+        }
+
+        jacoco {
+            toolVersion = libs.versions.jacoco.get()
+        }
+
+        def coverage = tasks.named('jacocoTestReport')
+        tasks.named('test', Test).configure {
+            useJUnitPlatform()
+            finalizedBy coverage
+        }
+        coverage.configure {
+            dependsOn tasks.named('test')
+            reports {
+                html.required = true
+                xml.required = true
+            }
+        }
     }
 }
+
+apply from: 'gradle/architecture.gradle'
 
 ['clean', 'build'].each { taskName ->
     tasks.named(taskName).configure {

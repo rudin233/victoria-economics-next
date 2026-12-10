@@ -13,7 +13,7 @@
 
 - Java 21，Minecraft 1.21.1，NeoForge 21.1.x，Gradle Wrapper + ModDevGradle；版本由实际构建文件及 Version Catalog 管理。未经批准不升级核心工具链、不新增强制依赖。
 - `ve-core`：纯 Java 领域、应用服务和端口，不依赖 Minecraft、NeoForge、第三方 Mod、SQLite JDBC 或其他适配模块。
-- `ve-persistence`：依赖 core，实现 Repository、迁移和事务；不得依赖 NeoForge 模块或 Minecraft。
+- `ve-persistence`：依赖 core，负责 Repository、开发期 Schema 初始化和事务。数据库结构管理遵循[持久化设计](docs/architecture/VE-Persistence-Design-v1.0.md)。该模块不得依赖 NeoForge 模块或 Minecraft。
 - `ve-neoforge`：依赖 core 和 persistence，负责 Mod 入口、运行时组装及游戏适配。禁止反向依赖和循环依赖。
 - 采用模块化单体、DDD、按业务领域组织软件包、端口与适配器。避免为形式创建空层、无用接口和全局工具类。一个业务状态只有一个权威来源。
 - 内部库通过现有开发运行类路径及 Jar-in-Jar 方案部署；保持单一 VE Mod JAR，测试依赖不得进入发布包。客户端专属类型不得被独立服务端加载。

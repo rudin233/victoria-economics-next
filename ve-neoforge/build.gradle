@@ -82,15 +82,26 @@ dependencies {
     // Minecraft 1.21.1 needs an explicit development classpath for Java libraries.
     additionalRuntimeClasspath project(':ve-core')
     additionalRuntimeClasspath project(':ve-persistence')
+    additionalRuntimeClasspath(libs.sqlite.jdbc) {
+        exclude group: 'org.slf4j', module: 'slf4j-api'
+    }
 
     jarJar project(':ve-core')
     jarJar project(':ve-persistence')
+    jarJar(libs.sqlite.jdbc) {
+        def driverVersion = libs.versions.sqlite.jdbc.get()
+        version { strictly "[${driverVersion}]" }
+    }
 }
 
 tasks.named('test', Test).configure {
     workingDir layout.buildDirectory
 
-    // Point ArchUnit at each module's production bytecode, including modules with no classes yet.
+    def releaseJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    inputs.file(releaseJar).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty 've.releaseJar', releaseJar.get().asFile.absolutePath
+
+    // Point ArchUnit at each module's production bytecode.
     [core: project(':ve-core'), persistence: project(':ve-persistence'), neoforge: project].each { module, owner ->
         def classes = owner.layout.buildDirectory.dir('classes/java/main')
         inputs.files(classes).withPathSensitivity(PathSensitivity.RELATIVE)

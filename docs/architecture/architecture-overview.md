@@ -7,7 +7,7 @@
 | 模块 | 职责 | 允许的内部直接依赖 |
 |---|---|---|
 | ve-core | 领域模型、应用服务、算法、业务端口 | 无 |
-| ve-persistence | JDBC、Repository 实现、迁移、事务 | ve-core |
+| ve-persistence | JDBC、Repository 实现、Schema 初始化、事务 | ve-core |
 | ve-neoforge | 游戏入口、网络、UI、世界及第三方适配、运行组装 | ve-core、ve-persistence |
 
 ```mermaid
@@ -66,7 +66,7 @@ flowchart TD
 
 T1 单领域与 T2 同资源跨领域：使用同一个数据库事务，不能让多个 Repository 独立提交破坏原子性。T3 世界/独立模组资源与 T4 长期业务：持久化操作标识、状态机、预留、幂等和恢复；补偿必须符合领域规则。SQLite 事务无法原子覆盖 Minecraft 存档。不能以单线程代替事务安全。
 
-SQLite + JDBC + WAL，优先在同一数据库内保留频繁联动的经济数据；关键账本推荐 FULL、外键、合理 busy timeout、版本化迁移、生命周期管理和一致性备份。具体连接及事务实现留给 INIT-07，需先核对 COCAserver 实际源码。重要事件与业务状态同事务写入 Outbox，提交后可靠发布，消费者允许重复投递并幂等处理。不能假设恰好一次投递。
+SQLite + JDBC + WAL，优先在同一数据库内保留频繁联动的经济数据。INIT-07 使用 FULL、外键约束和 5000 毫秒 busy timeout，由独立写线程管理事务和快照。开发期初始化和校验当前 Schema，兼容库重启保留数据。详见[持久化设计](VE-Persistence-Design-v1.0.md)和[连接、事务及 Schema ADR](../decisions/0003-sqlite-persistence.md)。未来重要事件与业务状态同事务写入 Outbox，提交后可靠发布，消费者允许重复投递并幂等处理。
 
 ## 5. 技术集成与后续边界
 

@@ -4,6 +4,11 @@ plugins {
 
 dependencies {
     implementation project(':ve-core')
+    implementation libs.sqlite.jdbc
+}
+
+tasks.named('test', Test).configure {
+    systemProperty 've.sqlite.testClasspath', sourceSets.test.runtimeClasspath.asPath
 }
 
 tasks.named('jar', Jar).configure {

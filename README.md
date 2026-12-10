@@ -56,10 +56,10 @@ The production bytecode check skips while both internal modules have no
 production classes. Once either module has classes, the check scans its
 compiled output. The Gradle dependency checks run even for empty modules.
 
-GitHub Actions runs `./gradlew clean build` on pushes to `main` and pull
-requests targeting `main`, using Java 21, the Wrapper, and the Gradle action's
-cache. It uploads test and coverage reports even when the build fails, when
-reports are available, and uploads the deployable Mod JAR on success.
+GitHub Actions runs the Wrapper's `clean build` on Linux and Windows for pushes
+to `main` and pull requests targeting `main`, using Java 21 and the Gradle
+action's cache. Each runner uploads available test and coverage reports. The
+Linux runner uploads the deployable Mod JAR on success.
 
 The automated tests use ordinary JVMs. Client, dedicated server, GameTest,
 and standalone installation checks are separate from the default build.
@@ -95,6 +95,31 @@ The GameTest server requires registered game tests. DataGen writes to
 - **Pending in INIT-08** — load the packaged mod JAR in a standalone NeoForge
   21.1.268 dedicated server and verify the mod initialization and server `Done`
   messages.
+
+## SQLite persistence
+
+From the repository root, run `.\gradlew.bat :ve-persistence:test :ve-neoforge:test`
+for the file-backed SQLite and packaged-driver tests. Neither task starts a game.
+
+The project owner deferred INIT-07 game verification to the INIT-08 integration
+acceptance. The checks below are pending, including standalone server loading
+of the release JAR.
+
+During INIT-08, run `.\gradlew.bat :ve-neoforge:runServer` in a disposable
+development world. Check for `Victoria Economics database ready`, confirm that
+the logged path is `victoria_economics/ve-economy.sqlite` under that world's save
+directory, then stop the server and check for `Victoria Economics database closed`.
+Restart the same world and confirm that the existing database opens successfully.
+A client-only launch must leave the server database untouched.
+
+Development worlds use the current SQL schema. For a confirmed schema change,
+stop the server and preserve the existing database and related files before
+rebuilding intentionally at an unused path. Keep damaged or inaccessible files
+for diagnosis. The persistence API exposes a verified snapshot and offline
+restore to a new path. If a `ve-economy.sqlite.quarantined` marker exists, keep
+the server stopped and verify the persisted state before removing the marker.
+If writing the marker failed, the original error contains the marker failure
+and the same offline verification is required. [Persistence design](docs/architecture/VE-Persistence-Design-v1.0.md)
 
 ## References
 

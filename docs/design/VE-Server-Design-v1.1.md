@@ -225,7 +225,7 @@ flowchart TB
 | 模块 | 职责 | 编译依赖 |
 |---|---|---|
 | `ve-core` | 纯 Java 领域模型、应用服务、经济算法及业务端口 | Java 与必要通用库；不依赖 MC、NeoForge、第三方模组、SQLite JDBC |
-| `ve-persistence` | Repository 实现、SQLite JDBC、迁移及事务管理 | ve-core、SQLite JDBC |
+| `ve-persistence` | Repository 实现、SQLite JDBC、Schema 管理及事务管理 | ve-core、SQLite JDBC |
 | `ve-neoforge` | Mod 入口、运行时组装、世界与第三方模组适配、网络和 UI | ve-core、ve-persistence、NeoForge 及所需外部依赖 |
 
 编译依赖方向：`ve-neoforge -> ve-persistence -> ve-core`，并且 `ve-neoforge -> ve-core`。禁止反向依赖和循环依赖。Gradle Module 是构建边界，Java Package 是代码组织边界，Bounded Context 是业务语义与状态归属边界；三者不可混同。
@@ -289,7 +289,7 @@ Victoria-Economics/
 
 ### 8.3 持久化与事务（已确认方向）
 
-采用 COCAserver 技术路线：SQLite、JDBC、Repository Pattern、原生事务、WAL。建议关键账本 `synchronous=FULL`，区别于 COCAserver 已知的 NORMAL 路线；启用外键、合理 busy timeout、版本化 SQL Migration、一致性备份及服务端生命周期管理。初期相互频繁交易的数据优先置于同一 SQLite 数据库。暂不引入 ORM 或分布式数据库。
+采用 COCAserver 技术路线：SQLite、JDBC、Repository Pattern、原生事务、WAL。关键账本使用 `synchronous=FULL`，启用外键、合理 busy timeout、一致性备份及服务端生命周期管理。初期相互频繁交易的数据优先置于同一 SQLite 数据库。开发阶段以[当前 Schema 定义与兼容性校验](../architecture/VE-Persistence-Design-v1.0.md)管理数据库结构，正式运营前另行设计版本化迁移。暂不引入 ORM 或分布式数据库。
 
 | 权威数据 | 权威来源 |
 |---|---|
@@ -321,7 +321,7 @@ Economy Core 必须专项验证：非玩家账户、资金预留、多账户结�
 | 单元测试 | JUnit 5、AssertJ | 业务规则、算法 |
 | 属性测试 | jqwik | 货币/商品守恒、边界条件 |
 | 架构测试 | ArchUnit | 模块依赖方向、禁止技术耦合 |
-| 集成测试 | JUnit + 临时 SQLite 数据库 | 迁移、事务、重启恢复 |
+| 集成测试 | JUnit + 临时 SQLite 数据库 | Schema 初始化与兼容性、事务、重启恢复 |
 | 模拟依赖 | Mockito（按需） | 外部端口隔离 |
 | 游戏测试 | Minecraft GameTest | 方块、实体、机器、模组适配 |
 | 端到端测试 | 独立 NeoForge 测试服务器 | 完整交易及生产流程 |
@@ -410,7 +410,7 @@ Vue 3、TypeScript、Vite、Element Plus、ECharts、Lightweight Charts、Javali
 | INIT-04 | 建立 Gradle 三模块 | 各模块编译、独立测试、发布 JAR 加载成功 |
 | INIT-05 | 配置测试与 CI | 基础自动化测试与构建通过 |
 | INIT-06 | 开发规范、ADR、AGENTS.md | 约束依赖方向、测试、文档及 Codex 操作 |
-| INIT-07 | 接入 SQLite 持久化 | 迁移、读写、事务、重启与故障测试通过 |
+| INIT-07 | 接入 SQLite 持久化 | 当前 Schema 初始化、兼容重启、读写事务、备份恢复与故障测试通过 |
 | INIT-08 | 逐步接入主体模组 | 单独及联合兼容验收通过 |
 
 建议实际初始化时按依赖先后引入：基础 NeoForge -> YAWP / LDLib2 -> Create / Farmer's Delight / JEI -> 地图及经济事务候选；持久化与纯 Java 测试可独立推进。未通过安全验收的候选不能作为已可用的交易基础设施。

@@ -11,7 +11,11 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,20 +32,26 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build with Gradle
+      - name: Build on Linux
+        if: runner.os == 'Linux'
         run: ./gradlew clean build
+
+      - name: Build on Windows
+        if: runner.os == 'Windows'
+        run: .\gradlew.bat clean build
 
       - name: Upload test and coverage reports
         if: success() || failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-and-coverage-reports
+          name: test-and-coverage-reports-${{ runner.os }}
           path: |
             ve-*/build/reports/tests/test/
             ve-*/build/test-results/test/*.xml
             ve-*/build/reports/jacoco/test/
 
       - name: Upload Victoria Economics Mod JAR
+        if: success() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
           name: victoria-economics-mod

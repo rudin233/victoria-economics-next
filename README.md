@@ -122,12 +122,25 @@ verification commands and the owner's checks. The standalone release server,
 SQLite restart persistence and stable pack client/server baseline passed.
 Specialized behavior remains assigned to the relevant work areas.
 
+## INIT-09 economic time
+
+The server provides a single ledger clock and durable scheduler shared by
+future economic domains. INIT-09 precedes M1. The default clock advances one
+economic tick per second of valid server runtime. Downtime does not generate
+economic time. Operators can inspect time positions with `/ve_time_status`.
+
+The new clock tables change the current development schema. Existing
+incompatible databases are preserved. ET-15 game acceptance is deferred until
+the M1 minimum trading loop is complete. Use a disposable world for
+[manual acceptance](docs/testing/INIT-09-acceptance.md).
+
 ## References
 
 - [Repository instructions for coding agents](AGENTS.md)
 - [Project design](docs/design/VE-Server-Design-v1.1.md)
 - [Architecture overview](docs/architecture/architecture-overview.md)
 - [Third-party mod integration design](docs/architecture/VE-Mod-Integration-Design-v1.0.md)
+- [Economic time design](docs/architecture/VE-Economic-Time-Design-v1.0.md)
 - [Architecture decision records](docs/decisions/README.md)
 - [Java coding conventions](docs/development/coding-conventions.md)
 - [Development workflow](docs/development/development-workflow.md)

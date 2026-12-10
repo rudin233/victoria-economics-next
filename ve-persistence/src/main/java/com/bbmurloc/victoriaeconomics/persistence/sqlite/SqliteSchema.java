@@ -22,6 +22,15 @@ final class SqliteSchema {
         this.fingerprint = fingerprint;
     }
 
+    static SqliteSchema current(String... extraResources) {
+        var resources = new ArrayList<>(List.of("/db/schema/time/clock.sql", "/db/schema/time/clock_origin.sql",
+                "/db/schema/time/schedule.sql",
+                "/db/schema/time/due_index.sql", "/db/schema/time/completion.sql", "/db/schema/time/effect.sql",
+                "/db/schema/time/intent.sql"));
+        resources.addAll(List.of(extraResources));
+        return load(resources.toArray(String[]::new));
+    }
+
     static SqliteSchema load(String... domainResources) {
         var resources = new ArrayList<>(List.of(IDENTITY));
         resources.addAll(List.of(domainResources));
@@ -32,7 +41,7 @@ final class SqliteSchema {
                 if (input == null) {
                     throw new IOException("Missing SQLite schema resource " + resource);
                 }
-                String sql = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+                String sql = new String(input.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
                 hashPart(hash, resource);
                 hashPart(hash, sql);
                 statements.add(sql);

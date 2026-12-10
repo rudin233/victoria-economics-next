@@ -73,3 +73,7 @@ SQLite + JDBC + WAL，优先在同一数据库内保留频繁联动的经济数�
 YAWP、Create、Farmer's Delight、LDLib2、JEI 和 squaremap 的发布文件已锁定，负责人已确认稳定包基础联机和主体模组基础功能。OpenMap、Sable 和 Create: Aeronautics 使用隔离实验配置。候选设备、工序及启用条件留待专项设计。未经批准不得开放首期农业自动化。Web 与游戏共享同一权威业务运行实例，地图/Wiki 负责展示与知识。见[第三方集成规范](VE-Mod-Integration-Design-v1.0.md)。
 
 INIT-04 独立服务端发布 JAR 加载与 INIT-07 游戏内持久化验证均已由负责人在 INIT-08.5 确认通过。跨资源安全和真实服务器性能也须专项验收。见[人工验收指南](../testing/INIT-08-acceptance.md)。
+
+## 公共经济时钟
+
+INIT-09 排在 M1 前，为后续领域提供单一账本时间、预约任务和事务调度。稳定位置 C、已接受目标 T、活动边界 B 与亚刻余量随账本持久化。调度与即时命令使用同一个 SQLite 写线程，定时线程只传递信号。B 打开时，查询诊断会明确标识可能已提交的部分进度，各领域仍需设计自身结算与跨资源协议。见[时间规范](VE-Economic-Time-Design-v1.0.md)与[ADR-005](../decisions/0005-economic-time.md)。

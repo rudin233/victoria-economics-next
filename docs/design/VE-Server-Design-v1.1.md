@@ -412,7 +412,8 @@ Vue 3、TypeScript、Vite、Element Plus、ECharts、Lightweight Charts、Javali
 | INIT-05 | 配置测试与 CI | 基础自动化测试与构建通过 |
 | INIT-06 | 开发规范、ADR、AGENTS.md | 约束依赖方向、测试、文档及 Codex 操作 |
 | INIT-07 | 接入 SQLite 持久化 | 当前 Schema 初始化、兼容重启、读写事务、备份恢复与故障测试通过 |
-| INIT-08 | 逐步接入主体模组 | 单独及联合兼容验收通过 |
+| INIT-08 | 逐步接入主体模组 | 最低自动化及人工验收已关闭，深度专项和实验保留原验收状态 |
+| INIT-09 | 公共经济时钟与模拟周期 | 在 M1 前交付后续经济领域共用的时间、统一调度和恢复能力，按[时间规范](../architecture/VE-Economic-Time-Design-v1.0.md)验收 |
 
 建议实际初始化时按依赖先后引入：基础 NeoForge -> YAWP / LDLib2 -> Create / Farmer's Delight / JEI -> 地图及经济事务候选；持久化与纯 Java 测试可独立推进。未通过安全验收的候选不能作为已可用的交易基础设施。
 
@@ -442,6 +443,6 @@ Vue 3、TypeScript、Vite、Element Plus、ECharts、Lightweight Charts、Javali
 
 ## 12. 当前阶段结论
 
-主体模组选型、总体领域架构、经济主体、经济基础设施、三大产业定位、网页/Wiki 规划及总体软件架构已完成方向性设计。下一大步骤是 **工程初始化**，首个尚需明确的事项为 INIT-02（仓库及旧项目处理）。不再扩大前期策划范围；未确定的业务细节在对应模块开发阶段解决。
+INIT-01～INIT-08 已按各阶段记录关闭。负责人增设 INIT-09，在 M1 经济主体与资产之前交付公共时钟、模拟周期和调度。INIT-08 未执行的专项与实验保持[原验收分类](../testing/INIT-08-acceptance.md)。具体经济业务规则在对应领域研究与验收。
 
 本文是对本轮讨论的汇总，并非经实际编译、运行或安全测试的验收报告。没有修改旧 VE 文档或仓库；未重新核实模组发行版本、COCAserver 实现与第三方 API。后续须通过工程测试和 ADR 维护更新本基线。

@@ -43,7 +43,7 @@ public final class SqliteDatabase implements TransactionRunner, AutoCloseable {
     }
 
     public static SqliteDatabase open(Path path) {
-        return open(path, SqliteSchema.load(), file -> SqliteConnections.open(file, false, false));
+        return open(path, SqliteSchema.current(), file -> SqliteConnections.open(file, false, false));
     }
 
     static SqliteDatabase open(Path path, SqliteSchema schema, WriterFactory factory) {
@@ -148,6 +148,19 @@ public final class SqliteDatabase implements TransactionRunner, AutoCloseable {
         return transactions.run(operation);
     }
 
+    /** Enqueues the runtime's single pump from its signal thread, reserving space for shutdown. */
+    public synchronized void dispatchEconomicPump(Runnable pump) {
+        Objects.requireNonNull(pump);
+        if (Thread.currentThread() == owner) {
+            throw new IllegalStateException("The SQLite writer cannot submit work to itself");
+        }
+        requireAvailable();
+        if (executor.getQueue().remainingCapacity() <= 1) {
+            throw new RejectedExecutionException("SQLite command queue is full");
+        }
+        executor.execute(pump);
+    }
+
     SqliteUnitOfWork currentWrite() {
         return transactions.current();
     }
@@ -193,7 +206,7 @@ public final class SqliteDatabase implements TransactionRunner, AutoCloseable {
 
     /** Offline recovery into a new file. Both the backup and the old database stay in place. */
     public static Path restore(Path backup, Path target) {
-        return restore(backup, target, SqliteSchema.load());
+        return restore(backup, target, SqliteSchema.current());
     }
 
     static Path restore(Path backup, Path target, SqliteSchema schema) {

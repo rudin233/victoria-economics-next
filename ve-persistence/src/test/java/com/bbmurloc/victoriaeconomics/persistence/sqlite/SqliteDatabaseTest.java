@@ -448,7 +448,7 @@ class SqliteDatabaseTest {
         }
     }
 
-    private static Connection faulting(Connection connection, AtomicBoolean armed, String command,
+    static Connection faulting(Connection connection, AtomicBoolean armed, String command,
             boolean executeFirst, boolean failFirstClose) {
         var failClose = new AtomicBoolean(failFirstClose);
         return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[]{Connection.class},

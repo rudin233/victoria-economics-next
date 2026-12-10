@@ -1,5 +1,7 @@
 # INIT-09 经济时钟验收
 
+> 历史验收记录：以下证据对应 TIME V1.0。2026-12-10 已确认 V1.1（15/45/180 日历及作物自然生长惰性补算），本次仅修订设计；现有实现及下列测试结果不代表新规则通过。日历版本兼容、ET-01/12 回归及农业专项补算验收待实施。
+
 INIT-09 位于 M1 前。INIT-08 最低验收基线为 `9981683511dd226a1228078a1a99f6409cbac96d`，设备权限、安全、性能及隔离实验仍以[当期记录](INIT-08-acceptance.md)为准。本阶段使用纯 JVM 和真实临时 SQLite 测试。
 
 本地 Windows Java 21 执行 `clean build --no-build-cache`，共通过 47 项测试，零失败、零跳过。core 6 项、persistence 34 项、NeoForge 7 项。三模块均生成 JaCoCo HTML 与 XML 报告。发布 JAR 检查确认仍只内嵌两个内部库及 SQLite JDBC，验收夹具和探针未入包。

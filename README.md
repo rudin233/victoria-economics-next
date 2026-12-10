@@ -98,6 +98,12 @@ The GameTest server requires registered game tests. DataGen writes to
 
 ## References
 
+- [Repository instructions for coding agents](AGENTS.md)
 - [Project design](docs/design/VE-Server-Design-v1.1.md)
+- [Architecture overview](docs/architecture/architecture-overview.md)
+- [Architecture decision records](docs/decisions/README.md)
+- [Java coding conventions](docs/development/coding-conventions.md)
+- [Development workflow](docs/development/development-workflow.md)
+- [Testing and verification strategy](docs/testing/testing-strategy.md)
 - [NeoForge documentation](https://docs.neoforged.net/)
 - [Mojang mapping license](https://github.com/NeoForged/NeoForm/blob/main/Mojang.md)

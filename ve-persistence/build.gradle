@@ -1,0 +1,14 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    implementation project(':ve-core')
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes('Automatic-Module-Name': 'com.bbmurloc.victoriaeconomics.persistence',
+                   'FMLModType': 'GAMELIBRARY')
+    }
+}

@@ -9,3 +9,5 @@ plugins {
 }
 
 rootProject.name = 'victoria-economics-next'
+
+include 've-core', 've-persistence', 've-neoforge'

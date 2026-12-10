@@ -12,7 +12,18 @@ build/
 out/
 !**/src/**/out/
 
+# Share only these project run configurations.
 .run/
+!/.run/
+/.run/*
+!/.run/VE_Client.run.xml
+!/.run/VE_Server.run.xml
+!/.run/VE_Build.run.xml
+!/.run/VE_Clean_Build.run.xml
+!/.run/VE_DataGen.run.xml
+!/.run/VE_GameTest.run.xml
+!/.run/VE_Core_Test.run.xml
+!/.run/VE_Persistence_Test.run.xml
 
 ### Eclipse ###
 .apt_generated

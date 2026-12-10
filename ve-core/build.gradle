@@ -1,0 +1,10 @@
+plugins {
+    id 'java-library'
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes('Automatic-Module-Name': 'com.bbmurloc.victoriaeconomics.core',
+                   'FMLModType': 'GAMELIBRARY')
+    }
+}

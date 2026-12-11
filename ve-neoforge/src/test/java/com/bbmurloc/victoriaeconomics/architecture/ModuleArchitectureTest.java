@@ -24,7 +24,7 @@ class ModuleArchitectureTest {
     private static final DescribedPredicate<JavaClass> GAME_TYPES =
             resideInAnyPackage("net.minecraft..", "com.mojang..", "net.neoforged..");
     private static final DescribedPredicate<JavaClass> CORE_ADAPTER_TYPES =
-            resideInAnyPackage("com.simibubi.create..", "de.z0rdak..", "com.lowdragmc.lowdraglib2..", "org.sqlite..");
+            resideInAnyPackage("com.simibubi.create..", "de.z0rdak..", "com.lowdragmc.lowdraglib2..", "org.sqlite..", "java.sql..");
 
     @Test
     void coreBoundaryAcceptsPureJavaAndRejectsPlatformAndAdapterDependencies() {
@@ -71,6 +71,24 @@ class ModuleArchitectureTest {
     private static ArchRule coreBoundary(JavaClasses... downstreamModules) {
         return noClasses().should().dependOnClassesThat(
                 GAME_TYPES.or(CORE_ADAPTER_TYPES).or(typesIn(downstreamModules)));
+    }
+
+    @Test
+    void productionM1DomainsMaintainDependencyDirection() {
+        JavaClasses core = productionClasses("core");
+        rejects(core, "actor", "accounting", "goods", "inventory", "settlement", "item");
+        rejects(core, "accounting", "goods", "inventory", "settlement", "item");
+        rejects(core, "goods", "actor", "accounting", "inventory", "settlement", "item");
+        rejects(core, "inventory", "accounting", "settlement", "item");
+        rejects(core, "settlement", "item", "market");
+        rejects(core, "item", "accounting", "settlement");
+    }
+
+    private static void rejects(JavaClasses classes, String source, String... prohibited) {
+        String base = "com.bbmurloc.victoriaeconomics.";
+        String[] targets = java.util.Arrays.stream(prohibited).map(domain -> base + domain + "..").toArray(String[]::new);
+        noClasses().that().resideInAPackage(base + source + "..").should()
+                .dependOnClassesThat(resideInAnyPackage(targets)).check(classes);
     }
 
     private static ArchRule persistenceBoundary(JavaClasses neoforge) {

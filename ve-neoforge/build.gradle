@@ -96,6 +96,7 @@ dependencies {
 
 tasks.named('test', Test).configure {
     workingDir layout.buildDirectory
+    systemProperty 've.spike.testClasspath', sourceSets.test.runtimeClasspath.asPath
 
     def packs = rootProject.layout.projectDirectory.dir('modpack/manifests')
     inputs.dir(packs).withPathSensitivity(PathSensitivity.RELATIVE)

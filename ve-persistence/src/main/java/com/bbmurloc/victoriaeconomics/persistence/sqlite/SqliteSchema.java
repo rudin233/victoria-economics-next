@@ -26,7 +26,13 @@ final class SqliteSchema {
         var resources = new ArrayList<>(List.of("/db/schema/time/clock.sql", "/db/schema/time/clock_origin.sql",
                 "/db/schema/time/schedule.sql",
                 "/db/schema/time/due_index.sql", "/db/schema/time/completion.sql", "/db/schema/time/effect.sql",
-                "/db/schema/time/intent.sql"));
+                "/db/schema/time/intent.sql", "/db/schema/actor/actor.sql", "/db/schema/actor/grant.sql",
+                "/db/schema/actor/active_grant.sql", "/db/schema/actor/audit.sql", "/db/schema/accounting/account.sql",
+                "/db/schema/accounting/fund_hold.sql", "/db/schema/accounting/entry.sql", "/db/schema/accounting/supply.sql",
+                "/db/schema/goods/identity.sql", "/db/schema/goods/catalog.sql", "/db/schema/inventory/depot.sql",
+                "/db/schema/inventory/stock.sql", "/db/schema/inventory/hold.sql", "/db/schema/inventory/movement.sql",
+                "/db/schema/settlement/offer.sql", "/db/schema/settlement/record.sql", "/db/schema/item/operation.sql",
+                "/db/schema/item/active.sql", "/db/schema/item/audit.sql", "/db/schema/inventory/inbound_claim.sql"));
         resources.addAll(List.of(extraResources));
         return load(resources.toArray(String[]::new));
     }

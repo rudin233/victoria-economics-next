@@ -32,6 +32,46 @@ class EconomicRuntimeTest {
     @TempDir Path directory;
 
     @Test
+    void previousCalendarIsRejectedWithoutReinterpretingTheLedger() throws Exception {
+        Path path = directory.resolve("calendar-v1.sqlite");
+        try (var database = SqliteDatabase.open(path);
+                var clock = runtime(database, EconomicCrashProbe.handlers(database, "unused"), MANUAL, new AtomicLong())) {
+            get(clock.ready());
+            get(clock.submit(context -> {
+                context.register(schedule("legacy", 1, 25, null, 0, 2));
+                context.recordIntent("legacy-effect", "previous data");
+                return null;
+            }));
+        }
+        List<String> original;
+        try (var database = SqliteDatabase.open(path)) {
+            database.submit(() -> database.inTransaction(() -> database.currentWrite().update("""
+                    UPDATE ve_time_clock SET calendar_version = 1, committed_tick = 15,
+                    target_tick = 30, boundary_tick = 25, remainder_ns = 42 WHERE singleton = 1
+                    """))).get(5, TimeUnit.SECONDS);
+            original = legacyCalendarRows(database);
+        }
+        try (var database = SqliteDatabase.open(path)) {
+            var rejected = runtime(database, Map.of(), MANUAL, new AtomicLong());
+            assertThatThrownBy(() -> get(rejected.ready())).hasRootCauseMessage("Unsupported persisted economic calendar version");
+            assertThatThrownBy(() -> get(rejected.submit(context -> "must not run")))
+                    .hasCauseInstanceOf(java.util.concurrent.RejectedExecutionException.class);
+            assertThatThrownBy(rejected::close).hasMessageContaining("did not stop cleanly");
+            assertThat(legacyCalendarRows(database)).isEqualTo(original);
+        }
+        assertThat(path).isRegularFile();
+    }
+
+    private static List<String> legacyCalendarRows(SqliteDatabase database) {
+        return database.read(scope -> scope.query("""
+                SELECT printf('%d/%d/%d/%d/%d/%d/%d/%s/%d/%d/%s', calendar_version, day_length,
+                    committed_tick, target_tick, boundary_tick, remainder_ns, sequence, schedule_id,
+                    due_tick, occurrence_index, intent_key)
+                FROM ve_time_clock CROSS JOIN ve_time_schedule CROSS JOIN ve_time_intent
+                """, row -> row.getString(1)));
+    }
+
+    @Test
     void ordersDueTasksAndQueuedCommandsAcrossAStrictBarrier() throws Exception {
         var firstBatch = new CountDownLatch(1);
         var release = new CountDownLatch(1);

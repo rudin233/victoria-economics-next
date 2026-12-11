@@ -1,0 +1,9 @@
+CREATE TABLE m1_actor (
+    id TEXT PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('PERSONAL','ENTERPRISE','POPULATION','PUBLIC_INSTITUTION')),
+    status TEXT NOT NULL CHECK (status IN ('ACTIVE','RESTRICTED','TERMINATED')),
+    source TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    created_sequence INTEGER NOT NULL,
+    UNIQUE(kind, source)
+) STRICT;

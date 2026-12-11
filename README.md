@@ -130,9 +130,23 @@ economic tick per second of valid server runtime. Downtime does not generate
 economic time. Operators can inspect time positions with `/ve_time_status`.
 
 The new clock tables change the current development schema. Existing
-incompatible databases are preserved. ET-15 game acceptance is deferred until
-the M1 minimum trading loop is complete. Use a disposable world for
-[manual acceptance](docs/testing/INIT-09-acceptance.md).
+incompatible databases are preserved. The owner passed ET-15 on a dedicated
+server, including an empty server, daylight changes, normal TPS changes and
+clean restart. [Manual evidence](docs/testing/INIT-09-acceptance.md).
+
+## M1 economic foundation
+
+M1 development is complete. Automated tests cover the internal trading loop,
+which uses the V1.1 economic calendar and one SQLite transaction for funds,
+goods and the settlement record. The owner verified online account opening,
+stock queries, a real iron ingot deposit and replay after a clean restart.
+The remaining manual checks are deferred with the owner's approval.
+
+Item deposits and withdrawals are disabled by default. The opt-in is scoped
+to a dedicated acceptance world. Operational enablement requires separate
+approval. [Closeout](docs/testing/M1-closeout.md)
+[Progress](docs/development/M1-progress.md) · [Acceptance and commands](docs/testing/M1-acceptance.md)
+· [Item integration design V1.1](docs/design/VE-Item-Integration-Design-v1.1.md)
 
 ## References
 
@@ -140,7 +154,7 @@ the M1 minimum trading loop is complete. Use a disposable world for
 - [Project design](docs/design/VE-Server-Design-v1.1.md)
 - [Architecture overview](docs/architecture/architecture-overview.md)
 - [Third-party mod integration design](docs/architecture/VE-Mod-Integration-Design-v1.0.md)
-- [Economic time design](docs/architecture/VE-Economic-Time-Design-v1.0.md)
+- [Economic time design V1.1](docs/architecture/VE-Economic-Time-Design-v1.0.md)
 - [Architecture decision records](docs/decisions/README.md)
 - [Java coding conventions](docs/development/coding-conventions.md)
 - [Development workflow](docs/development/development-workflow.md)

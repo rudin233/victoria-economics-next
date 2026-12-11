@@ -1,0 +1,4 @@
+CREATE TABLE m1_depot (
+    id TEXT PRIMARY KEY NOT NULL, code TEXT NOT NULL UNIQUE CHECK(code='M1_DEPOT'),
+    custodian TEXT NOT NULL REFERENCES m1_actor(id)
+) STRICT;

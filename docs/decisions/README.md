@@ -13,6 +13,7 @@
 | ADR-003 | [SQLite 连接、事务及开发期 Schema](0003-sqlite-persistence.md) | Accepted |
 | ADR-004 | [第三方模组、整合包与探针边界](0004-third-party-integration.md) | Accepted |
 | ADR-005 | [公共经济时间、边界屏障与恢复](0005-economic-time.md) | Accepted |
+| ADR-006 | [实用型玩家物品转换](0006-practical-item-conversion.md) | Accepted |
 
 ## 模板（复制后编号）
 

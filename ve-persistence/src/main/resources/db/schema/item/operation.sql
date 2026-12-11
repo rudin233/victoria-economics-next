@@ -1,0 +1,9 @@
+CREATE TABLE m1_item_operation (
+    id TEXT PRIMARY KEY NOT NULL, ledger TEXT NOT NULL, player TEXT NOT NULL,
+    owner TEXT NOT NULL REFERENCES m1_actor(id), depot TEXT NOT NULL REFERENCES m1_depot(id), good TEXT NOT NULL REFERENCES m1_good(id),
+    direction TEXT NOT NULL CHECK(direction IN ('DEPOSIT','WITHDRAW')), slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 35),
+    quantity INTEGER NOT NULL CHECK(quantity>0), before TEXT NOT NULL, after TEXT NOT NULL, catalog TEXT NOT NULL, plan_hash TEXT NOT NULL,
+    state TEXT NOT NULL CHECK(state IN ('PREPARED','WORLD_AUTHORIZED','WORLD_DURABLE','FINALIZED','ABORTED','QUARANTINED','CLOSED')),
+    outcome TEXT CHECK(outcome IN ('FINALIZED','ABORTED')), version TEXT,
+    CHECK((state IN ('CLOSED','FINALIZED','ABORTED')) = (outcome IS NOT NULL))
+) STRICT;

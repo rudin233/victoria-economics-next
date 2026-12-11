@@ -15,13 +15,33 @@ class EconomicCalendarTest {
         assertThat(calendar.length(MINUTE).ticks()).isEqualTo(60);
         assertThat(calendar.length(DAY).ticks()).isEqualTo(1_200);
         assertThat(calendar.length(WEEK).ticks()).isEqualTo(8_400);
-        assertThat(calendar.length(MONTH).ticks()).isEqualTo(36_000);
-        assertThat(calendar.length(QUARTER).ticks()).isEqualTo(108_000);
-        assertThat(calendar.length(YEAR).ticks()).isEqualTo(432_000);
+        assertThat(calendar.length(MONTH).ticks()).isEqualTo(18_000);
+        assertThat(calendar.length(QUARTER).ticks()).isEqualTo(54_000);
+        assertThat(calendar.length(SEASON).ticks()).isEqualTo(54_000);
+        assertThat(calendar.length(YEAR).ticks()).isEqualTo(216_000);
         var interval = calendar.period(MONTH, 1);
-        assertThat(interval.contains(new EconomicTime(36_000))).isTrue();
-        assertThat(interval.contains(new EconomicTime(72_000))).isFalse();
+        assertThat(interval.contains(new EconomicTime(18_000))).isTrue();
+        assertThat(interval.contains(new EconomicTime(36_000))).isFalse();
         assertThat(calendar.tickOfDay(new EconomicTime(1_201))).isEqualTo(1);
+    }
+
+    @Test
+    void seasonsAndPeriodsWrapAtTheExactBoundary() {
+        for (var calendar : new EconomicCalendar[]{EconomicCalendar.DEFAULT, new EconomicCalendar(23)}) {
+            for (var unit : new EconomicCalendar.Unit[]{MONTH, QUARTER, SEASON, YEAR}) {
+                long boundary = calendar.length(unit).ticks();
+                assertThat(calendar.index(new EconomicTime(boundary - 1), unit)).isZero();
+                assertThat(calendar.index(new EconomicTime(boundary), unit)).isEqualTo(1);
+                assertThat(calendar.index(new EconomicTime(boundary + 1), unit)).isEqualTo(1);
+            }
+            var seasons = EconomicCalendar.Season.values();
+            for (int i = 0; i < 8; i++) {
+                long boundary = calendar.length(SEASON).ticks() * (i + 1);
+                assertThat(calendar.season(new EconomicTime(boundary - 1))).isEqualTo(seasons[i % 4]);
+                assertThat(calendar.season(new EconomicTime(boundary))).isEqualTo(seasons[(i + 1) % 4]);
+                assertThat(calendar.season(new EconomicTime(boundary + 1))).isEqualTo(seasons[(i + 1) % 4]);
+            }
+        }
     }
 
     @Test

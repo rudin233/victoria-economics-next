@@ -23,6 +23,11 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 public final class ServerDatabaseLifecycle {
     private static SqliteDatabase database;
     private static EconomicRuntime clock;
+    private static java.util.concurrent.CompletableFuture<M1Commands.Application> economy;
+
+    static java.util.concurrent.CompletableFuture<M1Commands.Application> economy() {
+        return economy;
+    }
 
     private ServerDatabaseLifecycle() {}
 
@@ -47,6 +52,20 @@ public final class ServerDatabaseLifecycle {
             var running = new EconomicRuntime(scheduler, database::dispatchEconomicPump,
                     EconomicCalendar.DEFAULT, EconomicRuntime.Options.REALTIME, System::nanoTime);
             clock = running;
+            try {
+                boolean itemAcceptance = PlayerItemCommands.acceptanceEntry(event.getServer()).isPresent();
+                economy = M1Commands.initialize(database, running);
+                economy.whenComplete((application, failure) -> {
+                    if (failure == null) {
+                        LogUtils.getLogger().info("Victoria Economics M1 ledger ready; world item conversion acceptance enabled: {}",
+                                itemAcceptance);
+                    } else {
+                        LogUtils.getLogger().error("Victoria Economics M1 ledger initialization failed", failure);
+                    }
+                });
+            } catch (RuntimeException failure) {
+                LogUtils.getLogger().error("Victoria Economics M1 ledger disabled by startup validation", failure);
+            }
             running.ready().whenComplete((ignored, failure) -> {
                 if (failure == null) {
                     LogUtils.getLogger().info("Victoria Economics clock ready: {}", running.snapshot());
@@ -61,6 +80,8 @@ public final class ServerDatabaseLifecycle {
 
     @SubscribeEvent
     public static void registerDiagnostics(RegisterCommandsEvent event) {
+        M1Commands.register(event.getDispatcher());
+        PlayerItemCommands.register(event.getDispatcher());
         event.getDispatcher().register(Commands.literal("ve_time_status")
                 .requires(source -> source.hasPermission(2))
                 .executes(context -> {
@@ -82,6 +103,7 @@ public final class ServerDatabaseLifecycle {
             var running = clock;
             database = null;
             clock = null;
+            economy = null;
             try (opened; running) {
                 // Resources close in reverse order: stop clock intake before closing the ledger.
             }

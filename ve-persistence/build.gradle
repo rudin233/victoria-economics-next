@@ -5,10 +5,23 @@ plugins {
 dependencies {
     implementation project(':ve-core')
     implementation libs.sqlite.jdbc
+    testImplementation libs.jqwik
 }
 
 tasks.named('test', Test).configure {
     systemProperty 've.sqlite.testClasspath', sourceSets.test.runtimeClasspath.asPath
+    systemProperty 'jqwik.database', layout.buildDirectory.file('jqwik-database').get().asFile.absolutePath
+}
+
+tasks.register('prepareM1Acceptance', JavaExec) {
+    group = 'verification'
+    description = 'Creates a new disposable M1 acceptance database from test-only fixtures.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.bbmurloc.victoriaeconomics.persistence.sqlite.M1AcceptanceFixture'
+    args layout.buildDirectory.dir('m1-acceptance').get().asFile.absolutePath,
+            providers.gradleProperty('veAcceptanceSeller').getOrElse(''),
+            providers.gradleProperty('veAcceptanceBuyer').getOrElse('')
 }
 
 tasks.named('jar', Jar).configure {

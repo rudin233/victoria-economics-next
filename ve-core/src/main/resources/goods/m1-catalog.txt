@@ -1,0 +1,4 @@
+ve:wheat minecraft:wheat AGRICULTURE true true true
+ve:coal minecraft:coal RESOURCE true true true
+ve:iron_ingot minecraft:iron_ingot MATERIAL true true true
+ve:bread minecraft:bread FOOD true true true

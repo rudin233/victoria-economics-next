@@ -17,6 +17,16 @@
 
 原验收记录见 [INIT-08](../testing/INIT-08-acceptance.md)、[INIT-09](../testing/INIT-09-acceptance.md)、[日历修订](../testing/INIT-09-calendar-v1.1.md)、[M1 收尾](../testing/M1-closeout.md)与[追踪矩阵](../testing/M1-design-traceability.md)。
 
+## F1-P0 研究规范与实验
+
+| 入口 | 范围 |
+|---|---|
+| [FP-01 宏观经济研究 V1.0](VE-Macroeconomic-Research-Design-v1.0.md) | 102 条已确认原则。首期单地区，后续研究地区与产业周期 |
+| [FP-03 商品与生产研究 V1.0](VE-Goods-and-Production-Research-Design-v1.0.md) | 32 条已确认原则。候选商品和方法未改变 M1.3 目录 |
+| [离线实验室](../../research/economic-simulation/README.md) · [A～D 记录](../../research/economic-simulation/RESULTS.md) · [LAB 路线](../../research/economic-simulation/LAB-roadmap.md) | LAB-0.1 基础实验已完成，后续版本与多地区专项待研究 |
+
+研究原则与实验参数分开维护。业务实施、参数冻结和游戏验收另行确认。
+
 ## 正式玩法与 F0 交付 · 2026-12-17
 
 F0-D01～08 已批准。[F0 已关闭](../testing/F0-closeout.md)。finance 为默认开发目标，[人工联合验收](../testing/F0-finance-acceptance.md)未执行，负责人已批准延期。

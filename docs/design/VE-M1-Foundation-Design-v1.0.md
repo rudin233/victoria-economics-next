@@ -9,11 +9,11 @@
 
 ## 1. 设计依据及优先级
 
-以新版仓库的 [AGENTS.md](https://github.com/rudin233/victoria-economics-next/blob/9981683511dd226a1228078a1a99f6409cbac96d/AGENTS.md)、[总体设计 V1.1](https://github.com/rudin233/victoria-economics-next/blob/9981683511dd226a1228078a1a99f6409cbac96d/docs/design/VE-Server-Design-v1.1.md)（EA-01～17、INF-01～12、ARCH-01～31）、[架构概览](https://github.com/rudin233/victoria-economics-next/blob/9981683511dd226a1228078a1a99f6409cbac96d/docs/architecture/architecture-overview.md)、[持久化 V1.0](https://github.com/rudin233/victoria-economics-next/blob/9981683511dd226a1228078a1a99f6409cbac96d/docs/architecture/VE-Persistence-Design-v1.0.md)（PERSIST-01～16）、[编码规范](https://github.com/rudin233/victoria-economics-next/blob/9981683511dd226a1228078a1a99f6409cbac96d/docs/development/coding-conventions.md)及[测试策略](https://github.com/rudin233/victoria-economics-next/blob/9981683511dd226a1228078a1a99f6409cbac96d/docs/testing/testing-strategy.md)为依据。
+M1 历史基线以仓库的 [AGENTS.md](https://github.com/rudin233/victoria-economics-next/blob/9981683511dd226a1228078a1a99f6409cbac96d/AGENTS.md)、[总体设计 V1.1](https://github.com/rudin233/victoria-economics-next/blob/9981683511dd226a1228078a1a99f6409cbac96d/docs/design/VE-Server-Design-v1.1.md)（EA-01～17、INF-01～12、ARCH-01～31）、[架构概览](https://github.com/rudin233/victoria-economics-next/blob/9981683511dd226a1228078a1a99f6409cbac96d/docs/architecture/architecture-overview.md)、[持久化 V1.0](https://github.com/rudin233/victoria-economics-next/blob/9981683511dd226a1228078a1a99f6409cbac96d/docs/architecture/VE-Persistence-Design-v1.0.md)（PERSIST-01～16）、[编码规范](https://github.com/rudin233/victoria-economics-next/blob/9981683511dd226a1228078a1a99f6409cbac96d/docs/development/coding-conventions.md)及[测试策略](https://github.com/rudin233/victoria-economics-next/blob/9981683511dd226a1228078a1a99f6409cbac96d/docs/testing/testing-strategy.md)为依据。
 
-GitHub 正式公共规范 [经济时间 V1.1](https://github.com/rudin233/victoria-economics-next/blob/b3a141e64ce9d2d30176394b120fbb6f8e5872f9/docs/architecture/VE-Economic-Time-Design-v1.0.md)（归档路径 `VE-Economic-Time-Design-v1.0.md` 不变）与项目来源 V1.1 正文一致。TIME-01～11 已确认，TIME-04/07 以最新修订为准；逻辑时点、顺序、事务和恢复协议不得由领域替换。INIT-08 最低人工验收已通过。INIT-09 已实施 V1.1 日历修订并通过 ET-15 人工验收。 [时间验收](../testing/INIT-09-calendar-v1.1.md)
+现行依据为[总体 V2.0](VE-Server-Design-v2.0.md)和[经济时间 V1.2](../architecture/VE-Economic-Time-Design-v1.0.md)。TIME-01～11 约束逻辑时点、顺序、事务和恢复。F0-D02 只修订运行边界，保留日历版本 2 与 ET-15 [历史验收](../testing/INIT-09-calendar-v1.1.md)。
 
-负责人最新明确决定：VE 自研货币账本，不依赖 Economy Core。最新总体设计 V1.1 与 INIT-08 已明确不引入 Economy Core。旧版 VE、COCAserver 只作参考，不能自动继承其业务规则。遇到矛盾应报告，不擅自融合。
+负责人最新明确决定：VE 自研货币账本，不依赖 Economy Core。总体设计 V2.0 与 INIT-08 已明确不引入 Economy Core。旧版 VE、COCAserver 只作参考，不能自动继承其业务规则。遇到矛盾应报告，不擅自融合。
 
 ## 2. 目标与非目标
 
@@ -124,10 +124,10 @@ SQLite 事务不能覆盖 Minecraft 的独立存档。先扣物再加库存与�
 
 ## 8. 公共经济时间约束
 
-遵守 `VE-Economic-Time-Design-v1.0.md` 的 V1.1 正文及 ADR-005，不建立 M1 专用时钟。
+遵守 `VE-Economic-Time-Design-v1.0.md` 的 V1.2 正文及 ADR-005，不建立 M1 专用时钟。
 
 - 经济时间独立于 Minecraft Tick、昼夜和真实 UTC；1 倍速每有效秒 1 经济刻，初始 1,200 刻为一经济日；日历按 7/15/45/180 日定义周/月/季度/年，四季各 45 日；默认月 18,000 刻、季度及季节 54,000 刻、年 216,000 刻。所有单位与边界调用公共 EconomicCalendar，不在 M1 重复定义。停机不产生新经济时间，玩家离线及区块卸载不普遍冻结经济。
-- TIME-04 允许经专项批准的自然过程按稳定 C 惰性补算，目前批准作物自然生长；不补人工或未实际运行的机械产量，不自动收获、入库或创造商品。农业具体实现归 M3.1，M1 不增加自然过程处理器。暂停、过载保护、停机及恢复仍遵守统一时间协议。
+- TIME-04 允许合法经营状态及必要条件有效的获批抽象活动按统一时钟执行，通常不依赖在线或区块加载。另允许经专项批准的自然过程按稳定 C 惰性补算，目前批准作物自然生长；不补人工或未实际运行的机械产量，不自动收获、入库或创造商品。农业具体实现归 M3.1，M1 不增加自然过程处理器。暂停、过载保护、停机及恢复仍遵守统一时间协议。
 - 即时业务不需要等待新经济刻，但必须通过统一有界受理入口，在稳定 `committedTick` (C) 执行；存在未闭合 `activeBoundary` (B) 时不得插入普通经济修改。时间推进及普通命令遵循同一权威排序。
 - `executedAt` 取权威执行时点（即时 C、到期工作 B），`executionSequence` 随业务事务提交。同一原子操作共享全局序号，可附局部序号。真实 UTC/MC Tick 仅作独立审计字段，不替代经济生效时点。
 - 请求到达时间、用户提供时间、队列位置均不得作为权威生效时间；经济时刻不能单独充当操作幂等键。周期任务采用公共 `EconomicPeriodId` 等稳定身份，领域不能自行产生独立时间轴。
@@ -172,6 +172,6 @@ Schema 遵循开发期当前结构规范：新增业务表按受控资源清单�
 | 5 | [VE-Settlement-Design-v1.0.md](VE-Settlement-Design-v1.0.md) |
 | 6 | [VE-Item-Integration-Design-v1.1.md](VE-Item-Integration-Design-v1.1.md) |
 
-公共时钟 V1.1 保留正式路径 [VE-Economic-Time-Design-v1.0.md](../architecture/VE-Economic-Time-Design-v1.0.md)。[Item Integration V1.0](VE-Item-Integration-Design-v1.0.md) 与 [NO-GO 技术试验](../testing/M1.5-feasibility-spike.md) 作为历史归档。
+公共时钟 V1.2 保留正式路径 [VE-Economic-Time-Design-v1.0.md](../architecture/VE-Economic-Time-Design-v1.0.md)。[Item Integration V1.0](VE-Item-Integration-Design-v1.0.md) 与 [NO-GO 技术试验](../testing/M1.5-feasibility-spike.md) 作为历史归档。
 
 M1 的实施、已验收范围、延期项和工程欠项见 [收尾报告](../testing/M1-closeout.md)。实体转换默认关闭，常规运营启用须另行批准。

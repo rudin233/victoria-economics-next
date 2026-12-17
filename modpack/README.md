@@ -1,4 +1,12 @@
-# Victoria Economics INIT-08 整合包
+# Victoria Economics 整合包
+
+## F0 独立 finance 配置
+
+金融版默认开发目标为 `finance`。`list`、`fetch` 和 `install` 省略 `--profile` 时均使用它，显式选项优先。客户端只安装 LDLib2 2.2.48，服务端另装 YAWP 0.6.3-beta4、Forge Config API Port 21.1.6 和 squaremap 1.3.2。VE 发布 JAR 单独传入。使用新实例，保留历史世界。负责人批准延期人工联合验收，正式运营仍须补验通过并获确认。[分端安装与验收](../docs/testing/F0-finance-acceptance.md)
+
+finance 复用稳定锁的 foundation 和 stable 阶段，跳过 industry。LDLib2 的 JEI 客户端依赖可选，squaremap 自带 Cloud。正式联合验收不安装探针或演示数据包。历史探针单独编译仍需 JEI API 缓存。载具和 OpenMap 实验暂停。
+
+## INIT-08 历史锁与复现
 
 使用 Java 21、Minecraft 1.21.1、NeoForge 21.1.268 和 Python 3.11 或更新版本。下表的客户端与服务端均指物理端。锁定清单逐文件记录原始下载、SHA-512、NeoForge 元数据中的依赖范围和嵌套坐标。发行 JAR 由各实例从官方 CDN 下载，也可共用已校验的本地缓存。
 
@@ -40,6 +48,7 @@ python modpack/manage.py install --profile stable --side client --cache $cache -
 |---|---|
 | `base` | 只安装本地 VE 发布 JAR，用于独立客户端/服务端与 SQLite 基线 |
 | `foundation` | LDLib2，服务端额外安装 YAWP 与 Forge Config API Port |
+| `finance` | `foundation` + 服务端 squaremap、回环监听配置 |
 | `industry` | `foundation` + Create、Farmer's Delight，客户端额外安装 JEI 与 MezzConfig |
 | `stable` | `industry` + 服务端 squaremap、回环监听配置 |
 | `vehicles` | `industry` + Sable、Aeronautics |

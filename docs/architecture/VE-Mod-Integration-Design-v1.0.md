@@ -1,9 +1,9 @@
-# Victoria Economics 第三方模组集成与验收规范 V1.0
+# Victoria Economics 第三方模组集成与验收规范 V1.0（F0 定向修订）
 
-- 日期：2026-12-10
-- 状态：INIT-08 实施基线；总体路线已获负责人授权，最低兼容性验收已完成。
+- 日期：2026-12-10，2026-12-17 按 F0-D05、07 修订。原版见 `584996c` 同路径。
+- 状态：现行集成规范。INIT-08 原组合最低验收已完成，finance 人工联合验收未执行，负责人已批准延期。
 - 建议位置：`docs/architecture/VE-Mod-Integration-Design-v1.0.md`
-- 上位基线：`docs/design/VE-Server-Design-v1.1.md`、`AGENTS.md`、持久化基础设施设计及最新修订。
+- 上位基线：`docs/design/VE-Server-Design-v2.0.md`、`AGENTS.md`、持久化基础设施设计及最新修订。
 
 ## 1. 目标、范围与优先级
 
@@ -15,21 +15,21 @@ INIT-06 已提交并通过远程 CI；INIT-07 基线 `2dcf87ae68e0b7071f3a9baab5
 
 ## 2. 模组选型与版本管理
 
-下表记录已核对发布文件的测试版本。实际安装使用[稳定锁](../../modpack/manifests/stable.json)和[实验锁](../../modpack/manifests/experiments.json)。游戏联合运行证据见[验收记录](../testing/INIT-08-acceptance.md)。
+finance 使用稳定锁的 foundation 和 stable 阶段，客户端仅 LDLib2，服务端另含 YAWP、Forge Config API Port 和 squaremap。首期排除 industry，暂停 vehicles、openmap。finance 为默认开发目标，正式运营须人工联合验收并经负责人确认。下表同时记录历史版本。[稳定锁](../../modpack/manifests/stable.json) · [实验锁](../../modpack/manifests/experiments.json) · [原验收](../testing/INIT-08-acceptance.md)
 
 | 模组 | 测试版本 | 定位 | 官方项目 |
 |---|---|---|---|
 | YAWP | 0.6.3-beta4 | 核心：三维区域与保护 | [GitHub](https://github.com/Z0rdak/Yet-Another-World-Protector) |
 | LDLib2 | 2.2.48 | 核心：游戏内 GUI | [GitHub](https://github.com/Low-Drag-MC/LDLib2) |
-| Create | 6.0.10 | 核心：机械、动力与工业 | [GitHub](https://github.com/Creators-of-Create/Create) |
-| Farmer's Delight | 1.3.4 | 核心：农业及食品 | [GitHub](https://github.com/vectorwing/FarmersDelight) |
-| JEI | 19.76.1.484 | 核心：配方及物品查询 | [GitHub](https://github.com/mezz/JustEnoughItems) |
-| Sable | 2.0.6 | 实验：移动结构物理 | [Modrinth](https://modrinth.com/mod/sable) |
-| Create: Aeronautics | 1.3.3 | 实验：玩家操控机械载具 | [Modrinth](https://modrinth.com/mod/create-aeronautics) |
+| Create | 6.0.10 | 历史：机械、动力与工业 | [GitHub](https://github.com/Creators-of-Create/Create) |
+| Farmer's Delight | 1.3.4 | 历史：农业及食品 | [GitHub](https://github.com/vectorwing/FarmersDelight) |
+| JEI | 19.76.1.484 | 历史：配方及物品查询 | [GitHub](https://github.com/mezz/JustEnoughItems) |
+| Sable | 2.0.6 | 暂停实验：移动结构物理 | [Modrinth](https://modrinth.com/mod/sable) |
+| Create: Aeronautics | 1.3.3 | 暂停实验：玩家操控机械载具 | [Modrinth](https://modrinth.com/mod/create-aeronautics) |
 | squaremap | 1.3.2 | 优先：二维网页地图 | [GitHub](https://github.com/jpenilla/squaremap) |
-| OpenMap | 0.0.2 | 隔离实验：游戏内地图 | [GitHub](https://github.com/kubabin/OpenMap) |
+| OpenMap | 0.0.2 | 暂停实验：游戏内地图 | [GitHub](https://github.com/kubabin/OpenMap) |
 | Forge Config API Port | 21.1.6 | YAWP 的服务端前置 | [GitHub](https://github.com/Fuzss/forgeconfigapiport) |
-| MezzConfig | 0.7.3 | JEI 的客户端前置 | [GitHub](https://github.com/mezz/MezzConfig) |
+| MezzConfig | 0.7.3 | 历史 JEI 客户端前置 | [GitHub](https://github.com/mezz/MezzConfig) |
 | Economy Core | 不引入 | 仅作技术参考 | [GitHub](https://github.com/ArrivedBog593/EconomyCore) |
 
 Farmer's Delight 1.3.4 的 NeoForge 发行文件满足平台依赖范围，砧板探针按该发行文件的有效配方结构编写。Sable、Aeronautics 和 OpenMap 仅装入隔离实验实例。KubeJS、性能优化及战斗模组暂缓；平台仍使用 Java 21、MC 1.21.1、NeoForge 21.1.268 和原有 Gradle 工具链。
@@ -48,16 +48,18 @@ Farmer's Delight 1.3.4 的 NeoForge 发行文件满足平台依赖范围，砧�
 |---|---|
 | MOD-01 | `ve-core` 不依赖 Minecraft、NeoForge、JDBC 或任何第三方 Mod；`ve-persistence` 依赖 core，不依赖游戏；第三方适配限于 `ve-neoforge`。 |
 | MOD-02 | 采用端口与适配器，仅在实际需要时新增端口；不为每个模组建立 Gradle 子项目，不建立空壳业务包。 |
-| MOD-03 | VE 是经济主体、资金、经济库存、产权及合同的权威；YAWP 管空间保护，Minecraft/Create 管实体世界状态，地图和 GUI 仅展示/交互。 |
+| MOD-03 | VE 管理经济主体、资金、经济库存、产权、合同、其他经济资产与经营状态。Minecraft 管理实体世界，YAWP 管理空间保护。地图及 GUI 只作展示和交互。 |
 | MOD-04 | 经济状态变更经统一应用服务及权威经济线程；游戏世界操作遵守服务端线程和第三方 API 约束；不阻塞游戏主线程等待长事务，不形成互相等待。 |
 | MOD-05 | SQLite 事务不能回滚外部世界和独立模组存档。正式跨资源资产操作必须有持久化意图、幂等、重验、恢复或补偿协议；本阶段不提前上线。 |
 | MOD-06 | 客户端专属类型与独立服务端隔离。可选模组缺席时不加载其类、不注册无效适配、不崩溃；强依赖缺席应给出清晰错误。 |
-| MOD-07 | 第一产业首期人工生产，后期半自动化须专项设计；不得因为载具测试通过就自动开放采矿、播种或收割。 |
-| MOD-08 | 工业生产保留实体设备玩法，未来受原料、资本、能源、虚拟人口劳动成本约束；不得将演示效率公式或配方参数视为正式规则。 |
+| MOD-07 | 农业与矿业允许经专项批准的抽象企业生产，保留稀缺要素和自愿劳动。具体生产、资源及自动化交互另批，遵守 TIME-04。 |
+| MOD-08 | 工业采用自由建筑、预制设备和抽象生产，保持真实经营成本和唯一资产、产能。Create 退出首期。演示公式、配方和设备参数须另审。 |
 | MOD-09 | 权限检查须依据服务端实际执行主体与实际作用位置；不能确认授权的受控行为拒绝执行，不能靠仅客户端隐藏保障权限。 |
 | MOD-10 | 优先配置、Datapack/Datagen、公开 API、NeoForge Event；仅在确有必要时考虑最小 Mixin。Fork 或重大侵入式改造需单独说明并获授权。 |
 | MOD-11 | 自动化测试、静态源码分析、编译、手动运行、游戏行为验证分别记录；禁止将任一项替代其他未执行项目。 |
 | MOD-12 | 禁止代理启动 Minecraft 客户端、服务端、GameTest Server 或使用 Computer Use 操作游戏；负责人手动启动和实测，代理提供指南并分析日志。 |
+
+以下 §4～11 保存 INIT-08 的技术路线、原始验收矩阵和历史上下文。涉及旧产业约束及实验安排的内容仅供追溯。F0 采用 §2～3 与[独立验收指南](../testing/F0-finance-acceptance.md)。
 
 ## 4. INIT-08.1 — YAWP 与 LDLib2
 
@@ -101,10 +103,10 @@ VE 持有经济产权及租赁合同等业务语义，YAWP 持有实际区域范
 
 ## 5. INIT-08.2 — Create、Farmer's Delight、JEI
 
-### 5.1 技术方向
+### 5.1 历史技术方向（退出首期）
 
-- 保留 Create 动力网络、机械加工、厂内物流等实体玩法；轨道交通留待交通专项。工厂级经营控制是候选方向，实际机器许可、效率控制点、工人分配与成本计算须后续设计。
-- 第一产业首期限制无人化生产；检查机械收割、播种、施肥、钻头、机械手、机械锯及移动结构等绕行路径。允许的工业加工与第一产业边界不能仅靠设备名称决定；初级加工、搬运和自动仓储的最终边界留待专项设计。
+- 原方案保留 Create 动力网络、机械加工、厂内物流等实体玩法；轨道交通留待交通专项。工厂级经营控制是候选方向，实际机器许可、效率控制点、工人分配与成本计算须后续设计。
+- INIT-08 当时按人工生产基线检查机械收割、播种、施肥、钻头、机械手、机械锯及移动结构等绕行路径。允许的工业加工与第一产业边界不能仅靠设备名称决定；初级加工、搬运和自动仓储的最终边界留待专项设计。
 - 检查圆石生成—粉碎—洗矿等无限资源循环。水车/风车可以保留机械玩法，但正式工业能源成本机制尚待设计。不得全局删除可再生资源或永久禁止设备，不能把短期测试配方直接作为运营规则。
 - Farmer's Delight 保留农业、砧板、厨锅与餐饮内容；验证配方覆盖及原料标签。JEI 负责配方查询与可选自定义类别，未来实时价格及财务报表主要由 VE GUI 负责。
 - 优先用独立测试数据包或数据生成验证配方修改和标签限制；明确覆盖优先级、重载行为及客户端同步，测试完成后清理或隔离演示配方。具体 Create 标签/API 以所锁版本源码为准。
@@ -130,7 +132,7 @@ VE 持有经济产权及租赁合同等业务语义，YAWP 持有实际区域范
 
 目标是验证真实玩家操控的轮式载具及移动机械可行性。它们不属于已批准开放的农业/矿业生产设备。实验应在隔离实例、独立实验清单或测试配置内完成，不让候选依赖污染稳定基础包。
 
-关键安全条件：按实际作业方块的世界坐标判断区域权限；验证局部到世界坐标转换、旋转、跨界接触及实体/伪玩家身份。驾驶室或载具中心位于合法区域不能作为整个机械作业的授权。无人驾驶、玩家离线/退出驾驶、区块卸载等情况下不得绕过第一产业限制。
+关键安全条件：按实际作业方块的世界坐标判断区域权限；验证局部到世界坐标转换、旋转、跨界接触及实体/伪玩家身份。驾驶室或载具中心位于合法区域不能作为整个机械作业的授权。无人驾驶、玩家离线/退出驾驶、区块卸载等情况下不得绕过获批生产条件与权限。
 
 | 编号 | 验收内容 |
 |---|---|

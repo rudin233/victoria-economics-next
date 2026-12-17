@@ -112,7 +112,14 @@ the server stopped and verify the persisted state before removing the marker.
 If writing the marker failed, the original error contains the marker failure
 and the same offline verification is required. [Persistence design](docs/architecture/VE-Persistence-Design-v1.0.md)
 
-## INIT-08 mod integration
+## Finance redesign
+
+Capital management and financial investment drive the approved [gameplay design](docs/design/VE-Core-Gameplay-Design-v2.0.md).
+The [roadmap](docs/development/VE-Development-Roadmap-v2.0.md) targets F1 and F2 together for the first financial prototype.
+F0 closed with `finance` as the default development profile with LDLib2 on both sides and YAWP,
+Forge Config API Port and squaremap on the server. The owner deferred in-game acceptance. Operational adoption requires joint testing and owner confirmation. [F0 closeout](docs/testing/F0-closeout.md) [Manual guide](docs/testing/F0-finance-acceptance.md)
+
+## INIT-08 mod integration (historical)
 
 The repository pins the Minecraft 1.21.1 / NeoForge 21.1.268 mod files by SHA-512
 and stages client and server packs separately. Sable, Create: Aeronautics, and
@@ -137,7 +144,7 @@ clean restart. [Manual evidence](docs/testing/INIT-09-acceptance.md).
 ## M1 economic foundation
 
 M1 development is complete. Automated tests cover the internal trading loop,
-which uses the V1.1 economic calendar and one SQLite transaction for funds,
+which uses calendar version 2 under TIME V1.2 and one SQLite transaction for funds,
 goods and the settlement record. The owner verified online account opening,
 stock queries, a real iron ingot deposit and replay after a clean restart.
 The remaining manual checks are deferred with the owner's approval.
@@ -151,10 +158,11 @@ approval. [Closeout](docs/testing/M1-closeout.md)
 ## References
 
 - [Repository instructions for coding agents](AGENTS.md)
-- [Project design](docs/design/VE-Server-Design-v1.1.md)
+- [Current project design V2.0](docs/design/VE-Server-Design-v2.0.md)
+- [Design index and F0 decisions](docs/design/README.md)
 - [Architecture overview](docs/architecture/architecture-overview.md)
 - [Third-party mod integration design](docs/architecture/VE-Mod-Integration-Design-v1.0.md)
-- [Economic time design V1.1](docs/architecture/VE-Economic-Time-Design-v1.0.md)
+- [Economic time design V1.2](docs/architecture/VE-Economic-Time-Design-v1.0.md)
 - [Architecture decision records](docs/decisions/README.md)
 - [Java coding conventions](docs/development/coding-conventions.md)
 - [Development workflow](docs/development/development-workflow.md)

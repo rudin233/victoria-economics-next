@@ -4,7 +4,7 @@
 - 状态：上位 EA-01～17、INF-01～12、M1-D01～08、TIME-01～11 已确认；本专项 A-01～05 按负责人本轮整体授权采用，工程细节允许在语义不变时调整。现行 V1.0，真实单玩家认证和个人主体创建人工通过。 [设计追踪矩阵](../testing/M1-design-traceability.md)
 - 建议归档：`docs/design/VE-Economic-Actor-Design-v1.0.md`
 - 基线：`rudin233/victoria-economics-next` / `main` / `9981683511dd226a1228078a1a99f6409cbac96d`
-- 上位依据：`AGENTS.md`、`docs/design/VE-Server-Design-v1.1.md`、`docs/design/VE-M1-Foundation-Design-v1.0.md`、`docs/architecture/VE-Persistence-Design-v1.0.md`、`docs/architecture/VE-Economic-Time-Design-v1.0.md`（正式正文 V1.1）、架构概览、编码及测试规范。
+- 上位依据：`AGENTS.md`、`docs/design/VE-Server-Design-v2.0.md`、`docs/design/VE-M1-Foundation-Design-v1.0.md`、`docs/architecture/VE-Persistence-Design-v1.0.md`、`docs/architecture/VE-Economic-Time-Design-v1.0.md`（正式正文 V1.2）、架构概览、编码及测试规范。
 
 ## 1. 目标、边界和统一语言
 
@@ -104,7 +104,7 @@ Actor 对外提供可参与调用者现有 Unit of Work 的查询和授权校验
 
 ## 7. 公共经济时间的集成
 
-遵循公共经济时间 V1.1（正式路径 `docs/architecture/VE-Economic-Time-Design-v1.0.md`）TIME-01～11 及其实施协议。Actor 登记、授权、撤销、限制是即时业务，在稳定 C 执行，不必等下一经济刻。存在 B 时普通写入不得插入。`executedAt` 和全局 `executionSequence` 由公共运行机制提供，业务变更和序号同事务提交，真实 UTC 可另外审计。请求 ID 与时间序号用途不同；不能用经济刻单独判重。
+遵循公共经济时间 V1.2（正式路径 `docs/architecture/VE-Economic-Time-Design-v1.0.md`）TIME-01～11 及其实施协议。Actor 登记、授权、撤销、限制是即时业务，在稳定 C 执行，不必等下一经济刻。存在 B 时普通写入不得插入。`executedAt` 和全局 `executionSequence` 由公共运行机制提供，业务变更和序号同事务提交，真实 UTC 可另外审计。请求 ID 与时间序号用途不同；不能用经济刻单独判重。
 
 本专项不新增定时任务，不采用自动授权过期，不启动独立时钟。INIT-09 V1.1 日历修订及自动化验收完成后才进入 M1 正式代码实施；测试使用符合规范的显式测试上下文或共享核心机制。正式游戏经济命令接入须满足公共运行机制及人工验收门槛（ET-15 按 ADR-005 集中验收）。不得在生产代码中用固定零时点、真实日期或独立序列冒充公共时间权威。
 

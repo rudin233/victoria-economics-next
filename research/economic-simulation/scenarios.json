@@ -1,0 +1,29 @@
+{
+  "days": 180,
+  "initial_minor": {
+    "households": 0,
+    "firms": 100000,
+    "owners": 100000,
+    "public": 0
+  },
+  "wage_minor": 10000,
+  "demand_units": 150,
+  "unit_price_minor": 100,
+  "income_bp": 8000,
+  "wealth_bp_B": 1000,
+  "equity_C": {"day": 30, "amount_minor": 60000},
+  "capacity_D": {
+    "design": 100,
+    "grace_days": 15,
+    "decay_bp": [100, 300],
+    "active_bp": [1000, 2500],
+    "utilization_bp_by_start_day": {
+      "1": 6000,
+      "13": 0,
+      "43": 100,
+      "73": 1500,
+      "103": 6000
+    },
+    "new_equipment": {"day": 103, "design": 40}
+  }
+}

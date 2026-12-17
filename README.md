@@ -148,6 +148,18 @@ approval. [Closeout](docs/testing/M1-closeout.md)
 [Progress](docs/development/M1-progress.md) · [Acceptance and commands](docs/testing/M1-acceptance.md)
 · [Item integration design V1.1](docs/design/VE-Item-Integration-Design-v1.1.md)
 
+## M2.1-A territory foundation
+
+Territory provides the region and logical space models and their SQLite
+registrations. Automated tests exercise hierarchy, spatial conflicts and
+generation history with controlled spatial facts. Game-side administration
+and YAWP integration await specialized verification. The Territory tables
+change the development schema. Use a fresh path for the current schema and
+preserve earlier ledgers according to the SQLite procedure above.
+
+[Territory design V1.1](docs/design/VE-Territory-Real-Estate-Design-v1.1.md) ·
+[M2.1-A acceptance and YAWP plan](docs/testing/M2.1-A-acceptance.md)
+
 ## References
 
 - [Repository instructions for coding agents](AGENTS.md)

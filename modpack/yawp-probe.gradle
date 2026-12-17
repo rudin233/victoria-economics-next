@@ -1,0 +1,21 @@
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+
+def lock = new JsonSlurper().parse(rootProject.file('modpack/manifests/stable.json'))
+def yawp = lock.files.find { it.stage == 'foundation' && it.mods.containsKey('yawp') }
+def yawpJar = new File(rootProject.file(providers.gradleProperty('veYawpProbeMods').get()), yawp.file)
+if (!yawpJar.isFile() || HexFormat.of().formatHex(MessageDigest.getInstance('SHA-512')
+        .digest(yawpJar.bytes)) != yawp.sha512) {
+    throw new GradleException("Missing or unverified foundation YAWP JAR: ${yawpJar}")
+}
+
+def probe = sourceSets.create('init08YawpProbe')
+neoForge.addModdingDependenciesTo(probe)
+dependencies.add(probe.compileOnlyConfigurationName, files(yawpJar))
+
+tasks.register('init08YawpProbeJar', Jar) {
+    description = 'Builds the separate, server-side Y09 observation probe.'
+    archiveBaseName = 've-init08-yawp-probe'
+    destinationDirectory = layout.buildDirectory.dir('init08-yawp-probe')
+    from(probe.output)
+}

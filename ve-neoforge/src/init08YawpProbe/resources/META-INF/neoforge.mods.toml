@@ -1,0 +1,16 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="ve_init08_yawp_probe"
+version="0.1.0"
+displayName="VE INIT-08 YAWP observation probe"
+description="Read-only test observer for the isolated YAWP acceptance server."
+
+[[dependencies.ve_init08_yawp_probe]]
+modId="yawp"
+type="required"
+versionRange="[0.6.3-beta4]"
+ordering="AFTER"
+side="SERVER"

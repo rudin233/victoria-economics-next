@@ -118,6 +118,10 @@ if (providers.gradleProperty('veProbeMods').isPresent()) {
     apply from: rootProject.file('modpack/probe.gradle')
 }
 
+if (providers.gradleProperty('veYawpProbeMods').isPresent()) {
+    apply from: rootProject.file('modpack/yawp-probe.gradle')
+}
+
 def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
     def replaceProperties = [
             minecraft_version_range: minecraft_version_range,

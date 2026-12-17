@@ -32,7 +32,9 @@ final class SqliteSchema {
                 "/db/schema/goods/identity.sql", "/db/schema/goods/catalog.sql", "/db/schema/inventory/depot.sql",
                 "/db/schema/inventory/stock.sql", "/db/schema/inventory/hold.sql", "/db/schema/inventory/movement.sql",
                 "/db/schema/settlement/offer.sql", "/db/schema/settlement/record.sql", "/db/schema/item/operation.sql",
-                "/db/schema/item/active.sql", "/db/schema/item/audit.sql", "/db/schema/inventory/inbound_claim.sql"));
+                "/db/schema/item/active.sql", "/db/schema/item/audit.sql", "/db/schema/inventory/inbound_claim.sql",
+                "/db/schema/territory/spatial_instance.sql", "/db/schema/territory/economic_region.sql",
+                "/db/schema/territory/region_space.sql", "/db/schema/territory/administrative_region.sql"));
         resources.addAll(List.of(extraResources));
         return load(resources.toArray(String[]::new));
     }

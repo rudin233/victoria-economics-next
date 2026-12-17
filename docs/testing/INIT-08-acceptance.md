@@ -49,6 +49,8 @@ with sqlite3.connect(path.as_uri() + "?mode=rw", uri=True) as db:
 
 ### INIT-08.1 YAWP 与 LDLib2
 
+Y01～Y09 的独立复验按 [YAWP 专项人工指南](INIT-08-YAWP-manual-guide.md)执行，实际结果填写[专项追踪表](INIT-08-YAWP-tracking.md)。
+
 使用 `foundation` 服务端、同配置客户端和独立探针；准备 OP、普通成员、普通陌生玩家三个身份，角色可轮流测试。选一处空白测试地形，按示例坐标建父区与两层子区，若高度需调整则相应平移。创建、Flag 管理见官方命令文档。
 
 ```text

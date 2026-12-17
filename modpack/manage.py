@@ -1,4 +1,4 @@
-"""Prepare an isolated INIT-08 instance from the reviewed release locks. Never launches Minecraft."""
+"""Prepare an isolated instance from the reviewed release locks. Never launches Minecraft."""
 
 import argparse
 import hashlib
@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent
 PROFILES = {
     "base": (),
     "foundation": ("foundation",),
+    "finance": ("foundation", "stable"),
     "industry": ("foundation", "industry"),
     "stable": ("foundation", "industry", "stable"),
     "vehicles": ("foundation", "industry", "vehicles"),
@@ -133,7 +134,8 @@ def fetch(profile, side, cache):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("list", "fetch", "install"))
-    parser.add_argument("--profile", required=True, choices=PROFILES)
+    parser.add_argument("--profile", default="finance", choices=PROFILES,
+                        help="Development profile (default: %(default)s)")
     parser.add_argument("--side", required=True, choices=("client", "server", "both"))
     parser.add_argument("--instance", type=Path)
     parser.add_argument("--cache", type=Path, help="Optional directory of previously downloaded locked JARs.")

@@ -4,7 +4,7 @@
 
 ## 1. 归档及前置能力
 
-现行规范及历史归档见 [M1 总体设计 V1.1](../design/VE-M1-Foundation-Design-v1.0.md#11-专项索引与本次交付状态)。经济时间正文为 V1.1，正式路径仍是 `docs/architecture/VE-Economic-Time-Design-v1.0.md`。
+现行规范及历史归档见 [M1 总体设计 V1.1](../design/VE-M1-Foundation-Design-v1.0.md#11-专项索引与本次交付状态)。经济时间正文为 V1.2，正式路径仍是 `docs/architecture/VE-Economic-Time-Design-v1.0.md`。
 
 INIT-08 最低人工验收已通过，具体 UI、保护、设备和移动结构留给业务专项。INIT-09 日历修订及 ET-15 已通过。正式写入口复用权威经济运行环境、C/T/B、持久全局执行顺序和错误隔离。农业惰性补算属于 M3.1。
 
@@ -12,7 +12,7 @@ INIT-08 最低人工验收已通过，具体 UI、保护、设备和移动结构
 
 > 在 `rudin233/victoria-economics-next` 中仅实施负责人指定的当前阶段。先检查 Git 分支、HEAD、工作区及各级 AGENTS.md，保留未提交用户修改；读取 `docs/design/VE-Server-Design-v1.1.md`、M1 总体及当前专项、依赖的前序专项、`docs/architecture/architecture-overview.md`、`VE-Persistence-Design-v1.0.md`、`VE-Economic-Time-Design-v1.0.md`、`VE-Mod-Integration-Design-v1.0.md`、编码/开发流程、测试策略及适用 ADR；核对实际源码和已有测试。最新正式规范与本包冲突时报告，不擅自融合。全部 M1 专项业务规则已整体获批，无需再请求逐条批准；普通技术取舍按规范实施，实质改变已确认规则或新增重大侵入式技术方案仍须报告并另获授权。
 >
-> 沿用 MC 1.21.1、NeoForge、Java 21、三模块、单写多读 SQLite JDBC WAL FULL 与现有 TransactionRunner/Unit of Work。业务模块独立，core 不依赖 MC/NeoForge/JDBC，persistence 不依赖 MC；Repository 不独立提交，不嵌套事务。公开跨领域能力参与既有事务，权限及资产条件在权威写事务内重新核验，幂等操作键与业务变更、历史、必要 Outbox 同事务，未知提交隔离并核实，禁止盲重试。统一经济时钟、稳定 C、B 屏障、同事务全局 executionSequence；不得另建时钟或第二权威写线程。生产入口须具备经验证公共运行机制。公共时间正式文件名仍为 V1.0、正文必须为 V1.1；在 M1 正式代码实施前核验 INIT-09 日历修订已通过自动化验收（7/15/45/180 日，四季各45日，日历定义版本提升，旧账本拒绝且保留）；ET-15 的实证见 INIT-09 验收记录。M1 不实现农业补算，不引入独立时钟，不以时间推进发放商品。
+> 沿用 MC 1.21.1、NeoForge、Java 21、三模块、单写多读 SQLite JDBC WAL FULL 与现有 TransactionRunner/Unit of Work。业务模块独立，core 不依赖 MC/NeoForge/JDBC，persistence 不依赖 MC；Repository 不独立提交，不嵌套事务。公开跨领域能力参与既有事务，权限及资产条件在权威写事务内重新核验，幂等操作键与业务变更、历史、必要 Outbox 同事务，未知提交隔离并核实，禁止盲重试。统一经济时钟、稳定 C、B 屏障、同事务全局 executionSequence；不得另建时钟或第二权威写线程。生产入口须具备经验证公共运行机制。公共时间正式文件名仍为 V1.0、正文为 V1.2；在 M1 正式代码实施前核验 INIT-09 日历修订已通过自动化验收（7/15/45/180 日，四季各45日，日历定义版本提升，旧账本拒绝且保留）；ET-15 的实证见 INIT-09 验收记录。M1 不实现农业补算，不引入独立时钟，不以时间推进发放商品。
 >
 > 开发期只维护当前 Schema，兼容旧库保留数据，不兼容则停止启动，保留旧文件，由负责人停机明确重建；禁止自动删除/重建数据库、关闭安全校验或创建历史迁移链。不引入新强制依赖、通用 Saga/RBAC/ORM/事件总线或无实际调用的空接口。采用 Package by Feature，候选类名、SQL/索引可调整但保持业务语义。测试夹具、临时探针、测试铸币/库存入口不得进入正式发布 JAR。重要事件按需使用事务性 Outbox；其可靠发布和幂等消费是独立验收点，不为未来虚构事件。
 >
@@ -24,7 +24,7 @@ INIT-08 最低人工验收已通过，具体 UI、保护、设备和移动结构
 
 | 顺序 | 实施阶段 | 专项文件与关键结果 |
 |---|---|---|
-| 前置 | INIT-09 V1.1 日历修订 | 正式时间规范 V1.1、ADR-005；提升日历定义版本，ET-01/12 及全量自动化回归，拒绝旧账本；ET-15 已人工通过。 |
+| 前置 | INIT-09 V1.1 日历修订 | 历史时间规范 V1.1、ADR-005；提升日历定义版本，ET-01/12 及全量自动化回归，拒绝旧账本；ET-15 已人工通过。 |
 | 1 | M1.1 Actor | VE-Economic-Actor-Design-v1.0.md；EA-T01～12。身份、状态、授权、审计与重验。 |
 | 2 | M1.2 Accounting | VE-Accounting-Design-v1.0.md；ACC-T01～09。零账户、精确金额、资金预留、货币供给、流水。 |
 | 3 | M1.3 Goods | VE-Goods-Design-v1.0.md；GOODS-T01～06。四种标准商品、冻结目录、定义校验和持久身份。 |

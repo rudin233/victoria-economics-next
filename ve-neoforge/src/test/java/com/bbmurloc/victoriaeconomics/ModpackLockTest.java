@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ModpackLockTest {
+    private static final Set<String> FINANCE = Set.of("foundation", "stable");
+
     private record Manifest(String minecraft, String neoforge, int java, List<ModFile> files) {}
 
     private record ModFile(String file, String version, String stage, Set<String> sides, String sha512,
@@ -38,7 +40,7 @@ class ModpackLockTest {
         files.addAll(experiments.files());
         assertThat(files).extracting(ModFile::file).doesNotHaveDuplicates();
 
-        for (var stages : List.of(Set.of(), Set.of("foundation"), Set.of("foundation", "industry"),
+        for (var stages : List.of(Set.of(), Set.of("foundation"), FINANCE, Set.of("foundation", "industry"),
                 Set.of("foundation", "industry", "stable"), Set.of("foundation", "industry", "vehicles"),
                 Set.of("foundation", "industry", "openmap"))) {
             for (var side : List.of("client", "server")) {
@@ -53,6 +55,20 @@ class ModpackLockTest {
                     });
                 }
                 assertThat(installed).doesNotContainKeys("economycore", "economy_core");
+                if (stages.equals(FINANCE)) {
+                    assertThat(installed).containsEntry("ldlib2", "2.2.48");
+                    if (side.equals("client")) {
+                        assertThat(selected).hasSize(1);
+                        assertThat(installed).containsOnlyKeys("minecraft", "neoforge", "ldlib2");
+                    } else {
+                        assertThat(selected).hasSize(4);
+                        assertThat(installed).containsOnlyKeys("minecraft", "neoforge", "ldlib2",
+                                "yawp", "forgeconfigapiport", "squaremap", "cloud");
+                        assertThat(installed).containsEntry("yawp", "0.6.3-beta4")
+                                .containsEntry("forgeconfigapiport", "21.1.6")
+                                .containsEntry("squaremap", "1.3.2");
+                    }
+                }
                 if (side.equals("server")) {
                     assertThat(installed).doesNotContainKeys("jei", "mezz_config");
                 } else {

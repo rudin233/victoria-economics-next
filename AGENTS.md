@@ -5,7 +5,7 @@
 ## 1. 开始任务前
 
 - 检查当前工作目录、Git 分支、工作区及相关代码；不要覆盖用户尚未提交的修改。
-- 阅读[总体设计 V1.1](docs/design/VE-Server-Design-v1.1.md)，并按任务查阅[架构概览](docs/architecture/architecture-overview.md)、[编码规范](docs/development/coding-conventions.md)、[开发流程](docs/development/development-workflow.md)和[测试策略](docs/testing/testing-strategy.md)。
+- 阅读[总体设计 V2.0](docs/design/VE-Server-Design-v2.0.md)、[核心游戏设计 V2.0](docs/design/VE-Core-Gameplay-Design-v2.0.md)与[公共经济时间 V1.2](docs/architecture/VE-Economic-Time-Design-v1.0.md)，并按任务查阅[架构概览](docs/architecture/architecture-overview.md)、[编码规范](docs/development/coding-conventions.md)、[开发流程](docs/development/development-workflow.md)和[测试策略](docs/testing/testing-strategy.md)。
 - 以用户最新明确确认的决定为准；如与现有文档或实现冲突，指出冲突并按授权范围处理，不得自行认定新业务规则。旧版 VE 与 COCAserver 仅为参考，不能直接继承其全部机制。
 - 仅完成当前授权阶段。发现范围外问题时记录并报告；确需扩大范围或改变已确认架构时先取得批准。
 
@@ -24,7 +24,8 @@
 - 普通交易必须保证资金、商品守恒和资产归属；金额使用明确精度的定点整数。不得重复扣款、交割、发工资或使用预留。
 - 同一事务资源内原子提交，失败回滚；跨世界或独立模组资源必须有可恢复、可审计、幂等的协议。未设计安全交割前不得上线相关功能。
 - SQLite/JDBC/WAL 与 Repository 为持久化路线；重要业务事件采用事务性 Outbox。不要把内存状态或派生缓存当作账本权威。
-- 禁止未经授权发明人口、定价、资源刷新、融资、生产配方及成本规则。首期农业、矿业保留人工生产，后期半自动化仅在专项设计批准后实现。
+- 禁止未经授权发明人口、定价、资源刷新、融资、生产配方及成本规则。农业、矿业允许经专项批准的抽象经营，玩家劳动自愿。工业采用自由建筑、预制设备及抽象生产。具体业务另批。TIME-04 区分独立抽象活动、自然进度补算和实际劳动及机械，禁止给未运行的机械或人工补产。
+- VE 管理经济资产和经营状态，Minecraft 管实体世界，YAWP 管保护，地图与 GUI 只展示或交互。M1.5 风险接受仅限已批转换协议。
 
 ## 4. 验证与交付
 
@@ -40,6 +41,7 @@
 - Windows 根工程：`.\gradlew.bat clean build`。
 - 独立测试：`:ve-core:test`、`:ve-persistence:test`、`:ve-neoforge:test`。
 - 人工游戏启动任务：`:ve-neoforge:runClient`、`:ve-neoforge:runServer`。
+- finance 是金融版默认开发配置。负责人已批准延期[人工联合验收](docs/testing/F0-finance-acceptance.md)，不阻塞离线研究。正式运营仍需补验并获负责人确认。
 - INIT-08 最低人工验收已完成，后续范围见[验收记录](docs/testing/INIT-08-acceptance.md)。
 
 当前规则的详细解释见 `docs/`；本文件不取代用户对具体业务的批准。

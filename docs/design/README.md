@@ -21,11 +21,11 @@
 
 | 入口 | 范围 |
 |---|---|
-| [FP-01 宏观经济研究 V1.0](VE-Macroeconomic-Research-Design-v1.0.md) | 102 条已确认原则。首期单地区，后续研究地区与产业周期 |
-| [FP-03 商品与生产研究 V1.0](VE-Goods-and-Production-Research-Design-v1.0.md) | 32 条已确认原则。候选商品和方法未改变 M1.3 目录 |
+| [FP-01 宏观经济研究 V1.0](VE-Macroeconomic-Research-Design-v1.0.md) | 114 条已确认原则。首期单地区，[世界区域分块图](assets/Region_Map.png)供后续规划 |
+| [FP-03 商品与生产研究 V1.0](VE-Goods-and-Production-Research-Design-v1.0.md) | 112 条有正文的原则，51～60 预留。农业、工业、批次与统一商品身份，M1.3 目录不变 |
 | [离线实验室](../../research/economic-simulation/README.md) · [A～D 记录](../../research/economic-simulation/RESULTS.md) · [LAB 路线](../../research/economic-simulation/LAB-roadmap.md) | LAB-0.1 基础实验已完成，后续版本与多地区专项待研究 |
 
-研究原则与实验参数分开维护。业务实施、参数冻结和游戏验收另行确认。
+[统一商品身份与直接交割方向](../decisions/0007-unified-goods-identity.md)已批准。M1.5 入口仍默认关闭，直接背包交易待专项设计。研究原则与实验参数分开维护。业务实施、参数冻结和游戏验收另行确认。
 
 ## 正式玩法与 F0 交付 · 2026-12-17
 

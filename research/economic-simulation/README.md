@@ -1,6 +1,6 @@
 # F1-P0 · 离线经济实验
 
-[FP-01 已确认的 102 条研究原则及待决清单](../../docs/design/VE-Macroeconomic-Research-Design-v1.0.md) · [FP-03 商品与生产研究](../../docs/design/VE-Goods-and-Production-Research-Design-v1.0.md) · [LAB 路线与压力实验](LAB-roadmap.md) · [实验结果与边界](RESULTS.md) · [测试参数](scenarios.json)
+[FP-01 已确认的 114 条研究原则及待决清单](../../docs/design/VE-Macroeconomic-Research-Design-v1.0.md) · [FP-03 商品与生产研究](../../docs/design/VE-Goods-and-Production-Research-Design-v1.0.md) · [LAB 路线与压力实验](LAB-roadmap.md) · [实验结果与边界](RESULTS.md) · [测试参数](scenarios.json)
 
 在仓库根运行，建议 Python 3.11+。核心模拟、CSV 与测试只用标准库。输入是独立 JSON，输出是本地实验文件。工具不连接游戏或 SQLite，不参加 Gradle 构建。所有金额、倾向、价格和设备参数均为隔离测试值。
 

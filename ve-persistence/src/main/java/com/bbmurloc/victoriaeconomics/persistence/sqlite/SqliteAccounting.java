@@ -26,16 +26,16 @@ public final class SqliteAccounting implements Repository {
                 """, after.id().toString(), kind, basis, tx.at().tick(), tx.sequence(),
                 before.total(), after.total(), before.reserved(), after.reserved());
     }
-    @Override public Optional<Hold> hold(UUID trade) {
+    @Override public Optional<Hold> hold(String key) {
         return db().query("SELECT account,original,remaining FROM m1_fund_hold WHERE trade=?",
-                r -> new Hold(trade, UUID.fromString(r.getString(1)), r.getLong(2), r.getLong(3)), trade.toString()).stream().findFirst();
+                r -> new Hold(key, UUID.fromString(r.getString(1)), r.getLong(2), r.getLong(3)), key).stream().findFirst();
     }
     @Override public void hold(Hold hold) {
-        db().update("INSERT INTO m1_fund_hold VALUES (?,?,?,?)", hold.trade().toString(), hold.account().toString(),
+        db().update("INSERT INTO m1_fund_hold VALUES (?,?,?,?)", hold.key(), hold.account().toString(),
                 hold.original(), hold.remaining());
     }
-    @Override public void remaining(UUID trade,long remaining) {
-        db().update("UPDATE m1_fund_hold SET remaining=? WHERE trade=?", remaining, trade.toString());
+    @Override public void remaining(String key,long remaining) {
+        db().update("UPDATE m1_fund_hold SET remaining=? WHERE trade=?", remaining, key);
     }
     @Override public Supply supply() {
         return db().query("SELECT total,bootstrap_key FROM m1_money_supply WHERE singleton=1",

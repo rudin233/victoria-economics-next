@@ -17,6 +17,10 @@
 
 原验收记录见 [INIT-08](../testing/INIT-08-acceptance.md)、[INIT-09](../testing/INIT-09-acceptance.md)、[日历修订](../testing/INIT-09-calendar-v1.1.md)、[M1 收尾](../testing/M1-closeout.md)与[追踪矩阵](../testing/M1-design-traceability.md)。
 
+## Prototype 0.1 本地试玩
+
+[命令、初始场景和可调整参数](../testing/Prototype-0.1.md) · [ADR-008](../decisions/0008-prototype-economic-loop.md)。仅限显式启用的独立测试世界。已接入两家企业、抽象批次、居民消费和定向股权，游戏验收待执行。研究原则与正式运营参数分别维护。
+
 ## F1-P0 研究规范与实验
 
 | 入口 | 范围 |

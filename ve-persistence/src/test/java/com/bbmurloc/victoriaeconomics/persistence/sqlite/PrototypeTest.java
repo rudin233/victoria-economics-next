@@ -1,0 +1,378 @@
+package com.bbmurloc.victoriaeconomics.persistence.sqlite;
+
+import com.bbmurloc.victoriaeconomics.accounting.Accounting;
+import com.bbmurloc.victoriaeconomics.actor.ActorService;
+import com.bbmurloc.victoriaeconomics.actor.ActorService.*;
+import com.bbmurloc.victoriaeconomics.goods.GoodsCatalog;
+import com.bbmurloc.victoriaeconomics.inventory.Inventory;
+import com.bbmurloc.victoriaeconomics.settlement.Settlement;
+import com.bbmurloc.victoriaeconomics.inventory.Inventory.Key;
+import com.bbmurloc.victoriaeconomics.prototype.Prototype;
+import com.bbmurloc.victoriaeconomics.prototype.Prototype.Action;
+import com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository.Share;
+import com.bbmurloc.victoriaeconomics.prototype.Scenario.Sector;
+import com.bbmurloc.victoriaeconomics.time.*;
+import com.bbmurloc.victoriaeconomics.time.EconomicScheduler.Execution;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import static com.bbmurloc.victoriaeconomics.prototype.Prototype.Action.*;
+import static com.bbmurloc.victoriaeconomics.prototype.Scenario.*;
+import static com.bbmurloc.victoriaeconomics.prototype.Scenario.Sector.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.fail;
+
+class PrototypeTest {
+    @TempDir Path dir;
+    private final UUID alice = UUID.randomUUID(), bob = UUID.randomUUID();
+
+    private final class World implements AutoCloseable {
+        final SqliteDatabase db = SqliteDatabase.openPrototype(dir.resolve("world.sqlite"));
+        final ActorService actors = new ActorService(new SqliteActors(db));
+        final Accounting funds = new Accounting(actors, new SqliteAccounting(db), true);
+        final GoodsCatalog goods = GoodsCatalog.load(key -> true);
+        final Inventory inventory = new Inventory(actors, goods, new SqliteInventory(db));
+        final Settlement settlement = new Settlement(actors, funds, inventory, goods, new SqliteSettlement(db));
+        final Prototype game = new Prototype(new SqlitePrototype(db), actors, funds, inventory, settlement);
+        final EconomicScheduler scheduler = new EconomicScheduler(db, new SqliteEconomicTimeStore(db),
+                Map.of(Prototype.CYCLE, game.handler()));
+        final EconomicRuntime clock = new EconomicRuntime(scheduler, db::dispatchEconomicPump,
+                EconomicCalendar.DEFAULT, new EconomicRuntime.Options(16, 8, 0, 60_000, 10000, 5000), () -> 0);
+
+        World() throws Exception {
+            clock.ready().get(10, TimeUnit.SECONDS);
+            call(tx -> {
+                new SqliteGoods(db).initialize(goods);
+                var depot = actors.register(tx, SystemUse.REGISTRATION, Kind.PUBLIC_INSTITUTION,
+                        "m1/public-depot", "Approved M1 public depot", UUID.randomUUID());
+                return inventory.initialize(depot.id());
+            });
+        }
+
+        <T> T call(Function<Execution,T> op) throws Exception {
+            return clock.submit(op).get(10, TimeUnit.SECONDS).result();
+        }
+
+        void init() throws Exception { call(tx -> game.initialize(tx, alice, true)); }
+
+        void partner() throws Exception {
+            call(tx -> game.invite(tx, alice, bob));
+            call(tx -> game.join(tx, bob));
+        }
+
+        void act(Sector firm, Action action, long amount) throws Exception {
+            call(tx -> game.act(tx, alice, firm, action, amount, UUID.randomUUID()));
+        }
+
+        void tick(long amount) throws Exception {
+            long target = clock.advance(new EconomicDuration(amount)).get(10, TimeUnit.SECONDS).target().tick();
+            long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (clock.snapshot().clock().committed().tick() < target) {
+                if (clock.termination().isDone()) clock.termination().join();
+                if (System.nanoTime() > end) fail("Clock did not advance: " + clock.snapshot());
+                Thread.sleep(2);
+            }
+            reconcile();
+        }
+
+        void reconcile() throws Exception {
+            call(tx -> {
+                assertThat(funds.reconciled()).isTrue();
+                assertThat(inventory.reconciled()).isTrue();
+                assertThat(new SqliteAccounting(db).supply().total()).isEqualTo(SUPPLY);
+                for (var sector : Sector.values()) {
+                    var r = game.report(tx, alice, sector);
+                    var c = r.firm().costs();
+                    long capital = r.shares().stream().mapToLong(Share::capital).sum();
+                    long dividends = r.shares().stream().mapToLong(Share::dividends).sum();
+                    long wip = r.batch() == null ? 0 : r.batch().inputCost();
+                    assertThat(r.cash().total()).isEqualTo(capital + c.operatingCash() - dividends);
+                    assertThat(r.cash().reserved()).isEqualTo(r.batch() == null ? 0 : r.batch().payroll());
+                    assertThat(r.cash().total() + c.materials() + c.finished() + wip)
+                            .isEqualTo(capital + c.profit() - dividends);
+                }
+                return true;
+            });
+        }
+
+        Prototype.Report firm(Sector s) throws Exception { return call(tx -> game.report(tx, alice, s)); }
+        Prototype.Market status() throws Exception { return call(tx -> game.market(tx, alice)); }
+        @Override public void close() { try (db; clock) { /* clock before database */ } }
+    }
+
+    @Test void twoInvestorsFromRealCapitalThroughSalesAndProRataDividend() throws Exception {
+        try (var w = new World()) {
+            w.init();
+            w.partner();
+            w.act(BAKERY, RAISE, 0);
+            UUID order = UUID.randomUUID();
+            for (int i = 0; i < 2; i++) w.call(tx -> w.game.act(tx, bob, BAKERY, INVEST, 0, order));
+            assertThat(w.call(tx -> w.game.market(tx, bob)).wallet()).isEqualTo(90_000);
+            assertThat(w.firm(BAKERY).cash().total()).isEqualTo(30_000);
+            assertThat(w.firm(BAKERY).distributable()).isZero();
+            assertThatThrownBy(() -> w.act(BAKERY, DIVIDEND, 1)).hasCauseInstanceOf(IllegalArgumentException.class);
+            w.act(FARM, START, 0);
+            w.act(BAKERY, START, 0);
+            w.tick(20);
+            assertThat(w.status().employed()).isEqualTo(60);
+            assertThat(w.status().residents()).isEqualTo(WEALTH);
+            var farm = w.firm(FARM);
+            assertThat(farm.cash().reserved()).isEqualTo(900);
+            assertThatThrownBy(() -> w.call(tx -> {
+                w.funds.releaseTrade(tx, farm.firm().actor, farm.batch().id(), 900);
+                return true;
+            })).hasCauseInstanceOf(IllegalArgumentException.class);
+            w.tick(20);
+            assertThat(w.status().employed()).isEqualTo(100);
+            assertThat(w.firm(BAKERY).batch().inputCost()).isEqualTo(1200);
+            assertThat(w.firm(BAKERY).wheat()).isZero();
+            w.act(FARM, STOP, 0);
+            w.act(BAKERY, STOP, 0);
+            w.tick(20);
+            var r = w.firm(BAKERY);
+            assertThat(r.firm().costs().revenue()).isEqualTo(2600);
+            assertThat(r.firm().costs().cogs()).isEqualTo(2000);
+            assertThat(r.distributable()).isEqualTo(600);
+            assertThat(w.status().employed()).isZero();
+            assertThat(w.status().region().purchased()).isEqualTo(10);
+            assertThat(w.status().residents()).isEqualTo(WEALTH + 900 + 1700 - 2600);
+            assertThat(r.bread()).isZero();
+            assertThat(w.firm(FARM).wheat()).isEqualTo(30);
+            long leftover = w.call(tx -> w.inventory.position(new Key(w.game.market(tx, alice).region().residents(),
+                    w.inventory.depot().id(), BREAD)).total());
+            assertThat(leftover).isZero();
+            assertThatThrownBy(() -> w.act(BAKERY, DIVIDEND, 21)).hasCauseInstanceOf(IllegalArgumentException.class);
+            UUID dividend = UUID.randomUUID();
+            for (int i = 0; i < 2; i++) w.call(tx -> w.game.act(tx, alice, BAKERY, DIVIDEND, 10, dividend));
+            assertThat(w.firm(BAKERY).mine()).extracting(Share::units, Share::dividends).containsExactly(20L, 200L);
+            assertThat(w.call(tx -> w.game.report(tx, bob, BAKERY)).mine().dividends()).isEqualTo(100);
+            assertThat(w.status().wallet()).isEqualTo(60_200);
+            assertThat(w.call(tx -> w.game.market(tx, bob)).wallet()).isEqualTo(90_100);
+            assertThat(w.firm(BAKERY).distributable()).isEqualTo(300);
+            w.reconcile();
+        }
+    }
+
+    @Test void authorityIsolationAndNoLoginMinting() throws Exception {
+        try (var w = new World()) {
+            assertThatThrownBy(() -> w.call(tx -> w.game.initialize(tx, alice, false))).hasCauseInstanceOf(IllegalArgumentException.class);
+            w.init();
+            assertThatThrownBy(w::init).hasCauseInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> w.call(tx -> w.game.join(tx, bob))).hasCauseInstanceOf(IllegalArgumentException.class);
+            w.partner();
+            w.call(tx -> w.game.join(tx, bob));
+            assertThat(w.call(tx -> w.game.market(tx, bob)).wallet()).isEqualTo(PLAYER);
+            var r = w.firm(FARM);
+            for (var a : new Action[]{START, RAISE, PRICE, DIVIDEND, INVEST}) {
+                assertThatThrownBy(() -> w.call(tx -> w.game.act(tx, bob, FARM, a, 1, UUID.randomUUID())))
+                        .hasCauseInstanceOf(IllegalArgumentException.class);
+            }
+            for (boolean inbound : new boolean[]{true, false}) {
+                assertThatThrownBy(() -> w.call(tx -> {
+                    UUID owner = r.mine().owner(), firm = r.firm().actor;
+                    w.funds.transfer(tx, alice, inbound ? owner : firm, inbound ? firm : owner, 1, UUID.randomUUID());
+                    return true;
+                })).hasCauseInstanceOf(IllegalArgumentException.class);
+            }
+            assertThat(w.status().wallet()).isEqualTo(60_000);
+            w.reconcile();
+        }
+    }
+
+    @Test void restartMidBatchNoWallTimeNoRepeatedInputOrOutput() throws Exception {
+        UUID id;
+        try (var w = new World()) {
+            w.init();
+            w.act(FARM, START, 0);
+            w.act(BAKERY, START, 0);
+            w.tick(43);
+            w.act(BAKERY, STOP, 0);
+            id = w.firm(BAKERY).batch().id();
+        }
+        assertThatThrownBy(() -> SqliteDatabase.open(dir.resolve("world.sqlite"))).isInstanceOf(SqliteFailure.class);
+        try (var w = new World()) {
+            assertThat(w.status().tick()).isEqualTo(43);
+            assertThat(w.firm(BAKERY).batch().id()).isEqualTo(id);
+            w.tick(16);
+            assertThat(w.firm(BAKERY).firm().costs().wages()).isZero();
+            w.tick(1);
+            w.tick(80);
+            assertThat(w.firm(BAKERY).batch()).isNull();
+            assertThat(w.firm(BAKERY).firm().costs().purchases()).isEqualTo(1200);
+            assertThat(w.firm(BAKERY).firm().costs().wages()).isEqualTo(800);
+            assertThat(w.firm(BAKERY).firm().costs().revenue()).isEqualTo(2600);
+            assertThat(w.firm(BAKERY).wheat()).isZero();
+        }
+    }
+
+    @Test void realLossEventuallyStopsBakeryWithoutUnfundedWages() throws Exception {
+        try (var w = new World()) {
+            w.init();
+            w.act(BAKERY, PRICE, 1);
+            w.act(FARM, START, 0);
+            w.act(BAKERY, START, 0);
+            w.tick(600);
+            var r = w.firm(BAKERY);
+            assertThat(r.cash().total()).isEqualTo(100);
+            assertThat(r.firm().costs().profit()).isEqualTo(-19_900);
+            assertThat(r.batch()).isNull();
+            assertThat(r.firm().plan().reason()).contains("工资资金不足");
+            assertThat(r.distributable()).isZero();
+            assertThat(w.firm(FARM).wheat()).isEqualTo(FARM.capacity);
+            assertThat(w.status().employed()).isZero();
+        }
+    }
+
+    @Test void manualPurchaseRejectsOverLimitReplaysAndRollsBackWithOuterFailure() throws Exception {
+        try (var w = new World()) {
+            w.init();
+            w.act(FARM, START, 0);
+            w.tick(40);
+            assertThatThrownBy(() -> w.act(BAKERY, BUY, 39)).hasCauseInstanceOf(IllegalArgumentException.class);
+            UUID id = UUID.randomUUID();
+            assertThatThrownBy(() -> w.call(tx -> {
+                w.game.act(tx, alice, BAKERY, BUY, 40, id);
+                throw new IllegalStateException("abort after settlement");
+            })).hasCauseInstanceOf(IllegalStateException.class);
+            assertThat(w.firm(FARM).wheat()).isEqualTo(30);
+            assertThat(w.firm(BAKERY).cash().total()).isEqualTo(20_000);
+            for (int i = 0; i < 2; i++) w.call(tx -> w.game.act(tx, alice, BAKERY, BUY, 40, id));
+            assertThatThrownBy(() -> w.call(tx -> w.game.act(tx, alice, BAKERY, BUY, 41, id)))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            assertThat(w.firm(BAKERY).wheat()).isEqualTo(30);
+            w.reconcile();
+        }
+    }
+
+    @Test void revokedManagementAndPausedClockStillAllowAuthorizedQueries() throws Exception {
+        try (var w = new World()) {
+            w.init();
+            w.clock.pause(true).get(5, TimeUnit.SECONDS);
+            w.act(FARM, START, 0);
+            assertThat(w.firm(FARM).batch()).isNull();
+            assertThat(w.status().tick()).isZero();
+            assertThatThrownBy(() -> w.clock.advance(new EconomicDuration(20)).get(5, TimeUnit.SECONDS))
+                    .hasCauseInstanceOf(java.util.concurrent.RejectedExecutionException.class);
+            w.clock.pause(false).get(5, TimeUnit.SECONDS);
+            w.tick(PERIOD);
+            UUID firm = w.firm(FARM).firm().actor;
+            w.call(tx -> {
+                var grant = w.db.currentWrite().query("""
+                        SELECT id FROM m1_actor_grant WHERE actor=? AND player=? AND permission='MANAGE_PRODUCTION'
+                        """, row -> UUID.fromString(row.getString(1)), firm.toString(), alice.toString()).getFirst();
+                w.actors.revoke(tx, SystemUse.AUTHORITY_ADMINISTRATION, grant, "test revocation", UUID.randomUUID());
+                return true;
+            });
+            assertThatThrownBy(() -> w.act(FARM, PRICE, 1)).hasCauseInstanceOf(IllegalArgumentException.class);
+            assertThat(w.firm(FARM).firm().plan().quote()).isEqualTo(40);
+        }
+    }
+
+    @Test void restrictedLastRecipientRollsBackWholeDividendAndCanRetry() throws Exception {
+        try (var w = new World()) {
+            w.init();
+            w.partner();
+            w.act(BAKERY, RAISE, 0);
+            w.call(tx -> w.game.act(tx, bob, BAKERY, INVEST, 0, UUID.randomUUID()));
+            w.act(FARM, START, 0);
+            w.act(BAKERY, START, 0);
+            w.tick(40);
+            w.act(BAKERY, STOP, 0);
+            w.tick(20);
+            UUID recipient = w.call(tx -> w.game.report(tx, bob, BAKERY)).mine().owner();
+            UUID id = UUID.randomUUID();
+            for (boolean restricted : new boolean[]{true, false}) {
+                w.call(tx -> {
+                    w.actors.restrict(tx, SystemUse.RESTRICTION, recipient, restricted, "test", UUID.randomUUID());
+                    return true;
+                });
+                if (restricted) {
+                    assertThatThrownBy(() -> w.call(tx -> w.game.act(tx, alice, BAKERY, DIVIDEND, 10, id)))
+                            .hasCauseInstanceOf(IllegalArgumentException.class);
+                    assertThat(w.firm(BAKERY).mine().dividends()).isZero();
+                    assertThat(w.status().wallet()).isEqualTo(60_000);
+                    assertThat(w.firm(BAKERY).cash().total()).isEqualTo(30_600);
+                }
+            }
+            w.call(tx -> w.game.act(tx, alice, BAKERY, DIVIDEND, 10, id));
+            w.reconcile();
+        }
+    }
+
+    @Test void onboardingAndSubscriptionRejectUnfundedOrDuplicatePurchases() throws Exception {
+        try (var w = new World()) {
+            w.init();
+            w.call(tx -> w.game.invite(tx, alice, bob));
+            assertThatThrownBy(() -> w.call(tx -> w.game.market(tx, bob))).hasCauseInstanceOf(IllegalArgumentException.class);
+            w.call(tx -> w.game.join(tx, bob));
+            w.act(FARM, RAISE, 0);
+            UUID recipient = w.firm(FARM).mine().owner();
+            UUID owner = w.call(tx -> w.actors.personal(tx, bob, UUID.randomUUID()).id());
+            w.call(tx -> {
+                w.funds.transfer(tx, bob, owner, recipient, PLAYER, UUID.randomUUID());
+                return true;
+            });
+            assertThatThrownBy(() -> w.call(tx -> w.game.act(tx, bob, FARM, INVEST, 0, UUID.randomUUID())))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            assertThat(w.firm(FARM).shares()).hasSize(1);
+            assertThat(w.firm(FARM).firm().plan().offering()).isTrue();
+            assertThat(w.firm(FARM).cash().total()).isEqualTo(20_000);
+            w.reconcile();
+        }
+    }
+
+    @Test void ordinaryWorldCannotBeOpenedAsPrototypeOrMutated() {
+        var file = dir.resolve("ordinary.sqlite");
+        try (var ignored = SqliteDatabase.open(file)) {
+            assertThat(file).exists();
+        }
+        assertThatThrownBy(() -> SqliteDatabase.openPrototype(file)).isInstanceOf(SqliteFailure.class);
+        try (var db = SqliteDatabase.open(file)) {
+            int tables = db.read(scope -> scope.query("SELECT name FROM sqlite_schema WHERE name LIKE 'p01_%'",
+                    row -> row.getString(1)).size());
+            assertThat(tables).isZero();
+        }
+    }
+
+    @Test void sustainedOperationHonorsBudgetsRoundingAndPayrollBeforeDividends() throws Exception {
+        try (var w = new World()) {
+            w.init();
+            w.act(FARM, START, 0);
+            w.act(BAKERY, START, 0);
+            w.tick(60);
+            assertThat(w.firm(BAKERY).firm().costs().profit()).isEqualTo(600);
+            assertThat(w.firm(BAKERY).distributable()).isZero();
+            w.tick(1200);
+            var r = w.status().region();
+            assertThat(r.purchased()).isBetween(1L, 9L);
+            assertThat(r.spending()).isEqualTo(r.purchased() * BAKERY.quote);
+            assertThat(w.status().employed()).isBetween(0, POPULATION);
+            assertThat(w.firm(BAKERY).bread()).isBetween(0L, 100L);
+            w.reconcile();
+        }
+    }
+
+    @Test void priceShockAndLimitedDemandLeaveRealUnsoldGoods() throws Exception {
+        try (var w = new World()) {
+            w.init();
+            w.act(FARM, START, 0);
+            w.act(BAKERY, START, 0);
+            w.act(FARM, PRICE, 41);
+            w.act(BAKERY, PRICE, 100_000);
+            w.tick(40);
+            assertThat(w.firm(BAKERY).batch()).isNull();
+            assertThat(w.firm(BAKERY).firm().plan().reason()).isEqualTo("麦价高于采购上限");
+            w.act(BAKERY, LIMIT, 41);
+            w.tick(40);
+            assertThat(w.status().region().purchased()).isZero();
+            assertThat(w.firm(BAKERY).bread()).isEqualTo(10);
+            assertThat(w.firm(BAKERY).firm().costs().finished()).isEqualTo(2030);
+        }
+    }
+}

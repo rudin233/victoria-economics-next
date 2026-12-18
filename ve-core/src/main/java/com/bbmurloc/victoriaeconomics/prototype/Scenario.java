@@ -1,0 +1,40 @@
+package com.bbmurloc.victoriaeconomics.prototype;
+
+import java.util.UUID;
+
+/** Adjustable isolated 0.1 assumptions. Money in hundredths, duration in public economic ticks.
+ * Use a fresh test world when changing these inputs. */
+public final class Scenario {
+    private Scenario() {}
+
+    public static final int POPULATION = 100, DEMAND = 10, PERIOD = 20;
+    public static final int INCOME_PERCENT = 90, WEALTH_PERCENT = 10;
+    public static final long PLAYER = 100_000, WEALTH = 20_000, SUPPLY = PLAYER * 2 + WEALTH;
+    public static final int FOUNDER_UNITS = 20, NEW_UNITS = 10;
+    public static final long ISSUE_PRICE = 1_000, MAX_QUOTE = 100_000;
+    public static final String WHEAT = "ve:wheat", BREAD = "ve:bread";
+    // Reserved system executor identities, never supplied by a player or bound to a personal actor.
+    static final UUID SALES = new UUID(0, 101), PROCUREMENT = new UUID(0, 102), HOUSEHOLDS = new UUID(0, 103);
+
+    public enum Sector {
+        FARM("示范农场", "plain/plot-01", WHEAT, 60, 900, 0, 30, 300, 40),
+        BAKERY("面包厂", "plain/oven-01", BREAD, 40, 800, 30, 10, 100, 260);
+
+        public final String label, asset, good;
+        public final int workers, input, output, capacity;
+        public final long payroll, quote;
+
+        Sector(String label, String asset, String good, int workers, long payroll, int input,
+               int output, int capacity, long quote) {
+            this.label = label;
+            this.asset = asset;
+            this.good = good;
+            this.workers = workers;
+            this.payroll = payroll;
+            this.input = input;
+            this.output = output;
+            this.capacity = capacity;
+            this.quote = quote;
+        }
+    }
+}

@@ -1,6 +1,6 @@
 # F0-C · finance 独立人工联合验收
 
-**未执行，负责人批准延期。** [F0 已关闭](F0-closeout.md)。本清单供后续补验。 Windows PowerShell，仓库根目录，Java 21、Python 3.11+、Minecraft 1.21.1、NeoForge 21.1.268。finance 是默认开发目标，正式运营前需补验通过并由负责人确认。保留原实例和世界。全程使用新目录、正版在线认证、默认关闭的实体转换。不要添加 M1.5 启用参数、历史测试数据包或探针。
+**未执行，负责人批准延期。** [F0 已关闭](F0-closeout.md)。本清单供后续补验。 Windows PowerShell，仓库根目录，Java 21、Python 3.11+、Minecraft 1.21.1、NeoForge 21.1.268。finance 是默认开发目标，正式运营前需补验通过并由负责人确认。保留原实例和世界。使用新目录，实体转换默认关闭。本地验收服新建、重部署和更新均按[部署说明](../../modpack/README.md#本地测试服务端)保留 `online-mode=false` 和 `enforce-secure-profile=false`，不得自动恢复在线认证。正式对外运营服另行配置。不要添加 M1.5 启用参数、历史测试数据包或探针。
 
 ## 1. 选择已准备的目录或重新布置
 
@@ -64,15 +64,17 @@ try {
 } finally { Pop-Location }
 ```
 
-2. 在根目录执行以下启动块，首次如停在 EULA，请阅读并在同意后自行设置该目录的 `eula.txt`，再次执行启动块。默认 `level-name=world`、`online-mode=true`。不向已有世界注入文件。
+2. 在根目录执行以下启动块，首次如停在 EULA，请阅读并在同意后自行设置该目录的 `eula.txt`，再次执行启动块。默认 `level-name=world`。不向已有世界注入文件。
 
 ```powershell
+python modpack/manage.py local-server --instance $serverDir
+if ($LASTEXITCODE) { throw 'Local server configuration failed' }
 Push-Location -LiteralPath $serverDir
 try { .\run.bat nogui } finally { Pop-Location }
 ```
 
 3. 等待 `Victoria Economics database ready at`、`Victoria Economics clock ready` 与 `Done`。记录 WAL、FULL、账本路径及启动时钟快照。确认加载四个服务端模组和 VE，无缺少必需依赖、客户端类误加载或账本隔离错误。
-4. 用官方安装器的 Install client 安装相同 NeoForge 版本。在启动器新建该版本配置，游戏目录指定为上面输出的 `$clientDir` 实际路径，使用 Java 21。手动启动，在模组列表确认 VE 与 LDLib2 版本，进入多人游戏直连 `127.0.0.1:25565`。第二位玩家用自己的认证账号及独立同配置客户端连接同一隔离服务端，跨机时使用该服可达的测试网络地址。
+4. 用官方安装器的 Install client 安装相同 NeoForge 版本。在启动器新建该版本配置，游戏目录指定为上面输出的 `$clientDir` 实际路径，使用 Java 21。手动启动，在模组列表确认 VE 与 LDLib2 版本，进入多人游戏直连 `127.0.0.1:25565`。第二位玩家可用同一台机器上独立配置的客户端和不同测试名连接。
 5. 验证两端完成握手、进入世界、断开及重连，无 JEI 等缺席模组导致的类加载或注册错误。LDLib2 本项检查加载和联机。独立探针 UI 与合成地图图层按 [INIT-08](INIT-08-acceptance.md) 另验，发布包没有 `/ve_init08` 命令。Gradle 开发运行目录不作为本次发行包证据。
 
 ## 3. 兼容、账户与时间
@@ -94,7 +96,9 @@ YAWP 示例需选择远离出生保护和其他区域的可破坏位置，按地
 /yawp local minecraft:overworld ve_finance_test info
 ```
 
-在 PowerShell 用 `[guid]::NewGuid()` 生成每笔请求的 UUID。游戏聊天中将尖括号连同内容替换为实际值。开户使用同一个请求重复两次，返回同一 Actor 和账户。后续使用 Actor UUID，记录余额与库存均为零。查询别人的主体须拒绝。普通玩家不能执行 `/ve_items deposit` 或 `withdraw`，管理员只读查询不代表转换开启。
+**认证专项边界**　本地离线服可检查加载、联机、保护、地图、SQLite 和时钟。执行下列 `/ve_economy` 命令应拒绝未认证会话。正向开户、余额与库存复查和 §4 成交仅适用于另行安排的认证专项，不能用离线结果代替，禁止自动切换本地服认证模式。
+
+在认证专项环境中，在 PowerShell 用 `[guid]::NewGuid()` 生成每笔请求的 UUID。游戏聊天中将尖括号连同内容替换为实际值。开户使用同一个请求重复两次，返回同一 Actor 和账户。后续使用 Actor UUID，记录余额与库存均为零。查询别人的主体须拒绝。普通玩家不能执行 `/ve_items deposit` 或 `withdraw`，管理员只读查询不代表转换开启。
 
 ```text
 /ve_economy open <请求UUID>
@@ -103,7 +107,7 @@ YAWP 示例需选择远离出生保护和其他区域的可破坏位置，按地
 /ve_economy offers <本人Actor> 10 0
 ```
 
-服务端控制台执行 `ve_time_status`，间隔约 10 秒再查。正常 1 倍速下每有效秒约一经济刻，记录 C/T/B。全员退出后复查，再执行 `time set day` 并复查，经济时间不随昼夜跳变。用 `stop` 正常停服。记录 `clock stopped` 与 `database closed`，保留两端 `logs/latest.log`。停机约 60 秒后重复 §2 启动块，比较停止和启动快照，允许消化已受理 T，停机时长不增加预算。重新登录并复查同一主体、账户、库存、保护与地图。运行期间可用另一窗口检查监听和数据库文件。
+服务端控制台执行 `ve_time_status`，间隔约 10 秒再查。正常 1 倍速下每有效秒约一经济刻，记录 C/T/B。全员退出后复查，再执行 `time set day` 并复查，经济时间不随昼夜跳变。用 `stop` 正常停服。记录 `clock stopped` 与 `database closed`，保留两端 `logs/latest.log`。停机约 60 秒后重复 §2 启动块，比较停止和启动快照，允许消化已受理 T，停机时长不增加预算。重新登录并复查保护与地图。主体、账户及库存留给认证专项复查。运行期间可用另一窗口检查监听和数据库文件。
 
 ```powershell
 Get-NetTCPConnection -LocalPort 8080 -State Listen
@@ -111,7 +115,7 @@ Get-Item -LiteralPath "$serverDir/world/victoria_economics/ve-economy.sqlite"
 Select-String -Path "$serverDir/logs/latest.log" -Pattern 'Victoria Economics|Done|yawp|squaremap|ldlib2|ERROR'
 ```
 
-## 4. 双人交易 · 独立新世界
+## 4. 双人交易 · 独立新世界（仅认证专项）
 
 默认空账本缺少正向成交资产。沿用 [M1 人工验收](M1-acceptance.md) 的测试源集夹具。先正常停止 §2 服务端，保留 `world`。用两名不同玩家的真实认证 UUID 生成全新快照。仅复制工具输出的已验证 `ve-economy.sqlite`，不得选用 `fixture-source.sqlite`。下段从仓库根执行，给本次验收新建独立世界，用 `--world` 临时指定，保留原启动配置。
 

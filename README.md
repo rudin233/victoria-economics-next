@@ -3,6 +3,14 @@
 Victoria Economics is a Minecraft 1.21.1 mod built with NeoForge and Java 21.
 Import the repository root as a Gradle project in IntelliJ IDEA.
 
+## Prototype 0.1
+
+[试玩指南 · Minecraft command walkthrough](docs/testing/Prototype-0.1.md) · [Isolation and accounting](docs/decisions/0008-prototype-economic-loop.md)
+
+The local two-company prototype uses the M1 ledger on a dedicated loopback test server with the whitelist enabled.
+It requires `-Dve.prototype=0.1`, a fresh `ve-prototype-01` world and an operator running `/vep init`.
+Use `/vep` for commands. The project owner confirmed in-game acceptance on 2026-12-18.
+
 ## Projects
 
 | Project | Responsibility | Project dependencies |
@@ -65,6 +73,11 @@ The automated tests use ordinary JVMs. Client, dedicated server, GameTest,
 and standalone installation checks are separate from the default build.
 
 ## Development runs
+
+All local development, prototype and manual acceptance servers use
+`online-mode=false` and `enforce-secure-profile=false`. Preserve both when
+creating, updating or redeploying a [local instance](modpack/README.md#本地测试服务端).
+Keep it private. Public production servers have a separate authentication policy.
 
 After importing or reloading the Gradle project in IntelliJ IDEA, use the
 shared configurations prefixed with `VE` from the Run/Debug selector. In IDEA's Gradle

@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import tempfile
 import tomllib
@@ -12,6 +13,7 @@ from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
+LOCAL_RUN = ROOT / "run"
 PROFILES = {
     "base": (),
     "foundation": ("foundation",),
@@ -66,6 +68,38 @@ def add_local_jar(files, source, mod_id):
     files[source.name] = source
 
 
+def configure_local_server(instance):
+    """Apply only the two local authentication settings to an existing, stopped test server."""
+    path = instance / "server.properties"
+    if path.is_symlink():
+        raise ValueError(f"Refusing linked server settings: {path}")
+    if not path.exists():
+        instance.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as output:
+            output.write((ROOT / "config/local-server/server.properties").read_bytes())
+        return
+
+    original = updated = path.read_bytes()
+    newline = b"\r\n" if b"\r\n" in original else b"\n"
+    for key in (b"online-mode", b"enforce-secure-profile"):
+        # Minecraft writes one property per line. Keep comments, encoding and other settings intact.
+        pattern = rb"(?m)^[ \t]*" + key + rb"(?=[ \t:=\r\n]|\Z)[^\r\n]*"
+        setting = key + b"=false"
+        updated, count = re.subn(pattern, setting, updated)
+        if not count:
+            if updated and not updated.endswith(b"\n"):
+                updated += newline
+            updated += setting + newline
+    if updated != original:
+        with tempfile.NamedTemporaryFile(dir=instance, delete=False) as tmp:
+            staged = Path(tmp.name)
+            tmp.write(updated)
+        try:
+            staged.replace(path)
+        finally:
+            staged.unlink(missing_ok=True)
+
+
 def install(args):
     selected = list(profile_files(args.profile, args.side))
     expected = {f["file"]: f for f in selected}
@@ -114,6 +148,8 @@ def install(args):
             target.parent.mkdir(parents=True, exist_ok=True)
             with source.open("rb") as input_file, target.open("xb") as output:
                 shutil.copyfileobj(input_file, output)
+        if args.side == "server" and LOCAL_RUN in args.instance.resolve().parents:
+            configure_local_server(args.instance)
         print(f"{args.profile}/{args.side}: verified {len(selected)} upstream files, copied {len(pending)} files.")
 
 
@@ -133,21 +169,27 @@ def fetch(profile, side, cache):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("list", "fetch", "install"))
+    parser.add_argument("action", choices=("list", "fetch", "install", "local-server"))
     parser.add_argument("--profile", default="finance", choices=PROFILES,
                         help="Development profile (default: %(default)s)")
-    parser.add_argument("--side", required=True, choices=("client", "server", "both"))
+    parser.add_argument("--side", choices=("client", "server", "both"))
     parser.add_argument("--instance", type=Path)
     parser.add_argument("--cache", type=Path, help="Optional directory of previously downloaded locked JARs.")
     parser.add_argument("--ve-jar", type=Path)
     parser.add_argument("--probe-jar", type=Path)
     args = parser.parse_args()
+    if args.action != "local-server" and args.side is None:
+        parser.error("--side is required for list, fetch and install")
     if args.action == "list":
         for file in profile_files(args.profile, args.side):
             print(f"{file['file']}  SHA-512 {file['sha512']}")
         return
     try:
-        if args.action == "fetch":
+        if args.action == "local-server":
+            if args.instance is None or args.side not in (None, "server"):
+                parser.error("local-server requires --instance pointing to a stopped local test server")
+            configure_local_server(args.instance)
+        elif args.action == "fetch":
             if args.cache is None:
                 parser.error("--cache is required for fetch")
             fetch(args.profile, args.side, args.cache)

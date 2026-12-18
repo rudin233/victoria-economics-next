@@ -1,0 +1,88 @@
+package com.bbmurloc.victoriaeconomics.persistence.sqlite;
+
+import com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository;
+import com.bbmurloc.victoriaeconomics.prototype.Scenario.Sector;
+import com.bbmurloc.victoriaeconomics.time.EconomicScheduler.Execution;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public final class SqlitePrototype implements PrototypeRepository {
+    private final SqliteDatabase database;
+
+    public SqlitePrototype(SqliteDatabase database) { this.database = database; }
+    private SqliteUnitOfWork db() { return database.currentWrite(); }
+
+    @Override public Optional<Region> region() {
+        return db().query("SELECT * FROM p01_region", r -> new Region(UUID.fromString(r.getString("founder")),
+                r.getString("invited") == null ? null : UUID.fromString(r.getString("invited")),
+                r.getBoolean("joined"), UUID.fromString(r.getString("treasury")), UUID.fromString(r.getString("residents")),
+                r.getLong("last_tick"), r.getLong("income"), r.getLong("purchased"), r.getLong("spending")))
+                .stream().findFirst();
+    }
+
+    @Override public void save(Region r) {
+        db().update("""
+                INSERT INTO p01_region VALUES (1,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(singleton) DO UPDATE SET invited=excluded.invited,joined=excluded.joined,last_tick=excluded.last_tick,
+                income=excluded.income,purchased=excluded.purchased,spending=excluded.spending
+                """, r.founder().toString(), r.invited() == null ? null : r.invited().toString(),
+                r.joined() ? 1 : 0, r.treasury().toString(), r.residents().toString(), r.tick(), r.income(), r.purchased(), r.spending());
+    }
+
+    @Override public Company company(Sector sector) {
+        return db().query("SELECT * FROM p01_company WHERE sector=?", r -> new Company(sector,
+                UUID.fromString(r.getString("actor")), r.getString("asset"),
+                new Plan(r.getBoolean("running"), r.getLong("quote"), r.getLong("ceiling"),
+                        r.getBoolean("offering"), r.getString("reason")),
+                new Costs(r.getLong("materials"), r.getLong("finished"), r.getLong("revenue"),
+                        r.getLong("cogs"), r.getLong("wages"), r.getLong("purchases"))),
+                sector.name()).getFirst();
+    }
+
+    @Override public void save(Company f) {
+        var p = f.plan();
+        var c = f.costs();
+        db().update("""
+                INSERT INTO p01_company VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(sector) DO UPDATE SET running=excluded.running,quote=excluded.quote,
+                ceiling=excluded.ceiling,offering=excluded.offering,reason=excluded.reason,
+                materials=excluded.materials,finished=excluded.finished,revenue=excluded.revenue,
+                cogs=excluded.cogs,wages=excluded.wages,purchases=excluded.purchases
+                """, f.sector.name(), f.actor.toString(), f.asset, p.running() ? 1 : 0, p.quote(),
+                p.ceiling(), p.offering() ? 1 : 0, p.reason(), c.materials(), c.finished(),
+                c.revenue(), c.cogs(), c.wages(), c.purchases());
+    }
+
+    @Override public Optional<Batch> active(UUID company) {
+        return db().query("SELECT * FROM p01_batch WHERE company=? AND completed IS NULL",
+                r -> new Batch(UUID.fromString(r.getString("id")), company, r.getLong("started"),
+                        r.getLong("due"), r.getInt("workers"), r.getLong("payroll"), r.getLong("input_units"),
+                        r.getLong("input_cost"), r.getLong("output_units")), company.toString()).stream().findFirst();
+    }
+
+    @Override public void start(Batch b) {
+        db().update("INSERT INTO p01_batch VALUES (?,?,?,?,?,?,?,?,?,NULL)", b.id().toString(),
+                b.company().toString(), b.start(), b.due(), b.workers(), b.payroll(), b.input(), b.inputCost(), b.output());
+    }
+
+    @Override public void complete(UUID batch, long tick) {
+        if (db().update("UPDATE p01_batch SET completed=? WHERE id=? AND completed IS NULL AND due<=?",
+                tick, batch.toString(), tick) != 1) throw new IllegalStateException("Batch not due or already completed");
+    }
+
+    @Override public List<Share> shares(UUID company) {
+        return db().query("SELECT owner,units,paid_in,dividends FROM p01_share WHERE company=? ORDER BY sequence",
+                r -> new Share(UUID.fromString(r.getString(1)), r.getLong(2), r.getLong(3), r.getLong(4)), company.toString());
+    }
+
+    @Override public void issue(Execution tx, UUID company, Share share) {
+        db().update("INSERT INTO p01_share VALUES (?,?,?,?,0,?,?)", company.toString(), share.owner().toString(),
+                share.units(), share.capital(), tx.at().tick(), tx.sequence());
+    }
+
+    @Override public void distribute(UUID company, UUID owner, long amount) {
+        if (db().update("UPDATE p01_share SET dividends=dividends+? WHERE company=? AND owner=?",
+                amount, company.toString(), owner.toString()) != 1) throw new IllegalStateException("Missing shareholding");
+    }
+}

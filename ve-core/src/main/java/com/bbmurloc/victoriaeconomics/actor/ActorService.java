@@ -10,7 +10,8 @@ import java.util.UUID;
 public final class ActorService {
     public enum Kind { PERSONAL, ENTERPRISE, POPULATION, PUBLIC_INSTITUTION }
     public enum Status { ACTIVE, RESTRICTED, TERMINATED }
-    public enum Permission { ACCOUNT_OPEN, ACCOUNT_TRANSFER, ACCOUNT_QUERY, STOCK_QUERY, TRADE_OFFER, TRADE_ACCEPT, TRADE_CANCEL }
+    public enum Permission { ACCOUNT_OPEN, ACCOUNT_TRANSFER, ACCOUNT_QUERY, STOCK_QUERY, TRADE_OFFER, TRADE_ACCEPT, TRADE_CANCEL,
+        MANAGE_PRODUCTION, ISSUE_SHARES, DISTRIBUTE_PROFIT }
     public enum SystemUse { REGISTRATION, AUTHORITY_ADMINISTRATION, RESTRICTION }
     public record Actor(UUID id, Kind kind, Status status, String source) {}
     public record Grant(UUID id, UUID actor, UUID player, Permission permission, boolean revoked) {}

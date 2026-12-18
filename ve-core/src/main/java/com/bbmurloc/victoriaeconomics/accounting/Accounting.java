@@ -15,7 +15,7 @@ public final class Accounting {
         }
         public long available() { return total - reserved; }
     }
-    public record Hold(UUID trade, UUID account, long original, long remaining) {}
+    public record Hold(String key, UUID account, long original, long remaining) {}
     public record Supply(long total, String bootstrapKey) {}
     public record Bootstrap(String key, String publicSource, long amount) {
         public Bootstrap {
@@ -29,17 +29,24 @@ public final class Accounting {
         Optional<Account> find(UUID actor);
         Account create(UUID actor);
         void change(Execution tx, Account before, Account after, String kind, String basis);
-        Optional<Hold> hold(UUID trade);
+        Optional<Hold> hold(String key);
         void hold(Hold hold);
-        void remaining(UUID trade, long remaining);
+        void remaining(String key, long remaining);
         Supply supply();
         void supply(Supply supply);
         boolean reconciled();
     }
     private final ActorService actors;
     private final Repository store;
+    private final boolean personalRecipientsOnly;
 
     public Accounting(ActorService actors, Repository store) {
+        this(actors, store, false);
+    }
+
+    /** Isolated scenarios may disallow gifts to organizations without changing ordinary M1 rules. */
+    public Accounting(ActorService actors, Repository store, boolean personalRecipientsOnly) {
+        this.personalRecipientsOnly = personalRecipientsOnly;
         this.actors = actors;
         this.store = store;
     }
@@ -64,7 +71,10 @@ public final class Accounting {
         if (actors.authorize(player, from, Permission.ACCOUNT_TRANSFER).kind() != Kind.PERSONAL) {
             throw new IllegalArgumentException("Personal transfers require the owner's personal account");
         }
-        actors.requireActive(to);
+        Kind target = actors.requireActive(to).kind();
+        if (personalRecipientsOnly && target != Kind.PERSONAL) {
+            throw new IllegalArgumentException("Use an authorized business transaction for this recipient");
+        }
         positive(amount);
         ActorService.playerRequest(player, request).apply(tx, "account/transfer", () -> {
             move(tx, account(from), account(to), amount, 0, "TRANSFER", request.toString());
@@ -72,32 +82,81 @@ public final class Accounting {
         }, from, to, amount);
     }
 
+    /** Internal postings only. The owning use case checks authority and deduplicates the entire operation. */
+    public enum Posting {
+        SCENARIO_GRANT(Kind.PUBLIC_INSTITUTION, Kind.PERSONAL),
+        INITIAL_WEALTH(Kind.PUBLIC_INSTITUTION, Kind.POPULATION),
+        SUBSCRIPTION(Kind.PERSONAL, Kind.ENTERPRISE),
+        DIVIDEND(Kind.ENTERPRISE, Kind.PERSONAL);
+
+        final Kind from, to;
+        Posting(Kind from, Kind to) { this.from = from; this.to = to; }
+    }
+
+    public void post(Execution tx, Posting posting, UUID from, UUID to, long minor, UUID basis) {
+        positive(minor);
+        if (actors.requireActive(from).kind() != posting.from || actors.requireActive(to).kind() != posting.to) {
+            throw new IllegalArgumentException("Invalid posting participants");
+        }
+        move(tx, account(from), account(to), minor, 0, posting.name(), basis.toString());
+    }
+
+    /** Internal zero-balance opening for registered organizations, with no delegated access. */
+    public Account openOrganization(UUID actor) {
+        if (actors.requireActive(actor).kind() == Kind.PERSONAL) throw new IllegalArgumentException("Use personal opening");
+        return store.find(actor).orElseGet(() -> store.create(actor));
+    }
+
     /** Trusted settlement only. The association is immutable and checked again at use. */
     public void reserveTrade(Execution tx, UUID actor, UUID trade, long amount) {
+        reserve(tx, actor, trade.toString(), amount, "TRADE_RESERVE");
+    }
+
+    public void reservePayroll(Execution tx, UUID employer, UUID batch, long minor) {
+        if (actors.requireActive(employer).kind() != Kind.ENTERPRISE) throw new IllegalArgumentException("Invalid employer");
+        reserve(tx, employer, payrollKey(batch), minor, "PAYROLL_RESERVE");
+    }
+
+    public void payPayroll(Execution tx, UUID employer, UUID residents, UUID batch, long minor) {
+        if (actors.requireActive(employer).kind() != Kind.ENTERPRISE
+                || actors.requireActive(residents).kind() != Kind.POPULATION) {
+            throw new IllegalArgumentException("Invalid payroll");
+        }
+        var from = account(employer);
+        var hold = requireHold(from, payrollKey(batch), minor);
+        if (hold.remaining() != minor || hold.original() != minor) throw new IllegalStateException("Invalid wage hold");
+        move(tx, from, account(residents), minor, minor, "WAGES", batch.toString());
+        store.remaining(hold.key(), 0);
+    }
+
+    // The legacy trade key is a bare UUID. A batch hold must never be releasable as a trade.
+    private static String payrollKey(UUID batch) { return "payroll/" + Objects.requireNonNull(batch); }
+
+    private void reserve(Execution tx, UUID actor, String key, long amount, String kind) {
         actors.requireActive(actor);
         positive(amount);
         Account from = account(actor);
-        if (from.available() < amount || store.hold(trade).isPresent()) {
+        if (from.available() < amount || store.hold(key).isPresent()) {
             throw new IllegalArgumentException("Insufficient funds or duplicate trade hold");
         }
-        store.hold(new Hold(trade, from.id(), amount, amount));
-        change(tx, from, from.total(), Math.addExact(from.reserved(), amount), "TRADE_RESERVE", trade.toString());
+        store.hold(new Hold(key, from.id(), amount, amount));
+        change(tx, from, from.total(), Math.addExact(from.reserved(), amount), kind, key);
     }
 
     public void consumeTrade(Execution tx, UUID actor, UUID recipient, UUID trade, long amount) {
         actors.requireActive(actor);
         actors.requireActive(recipient);
         var from = account(actor);
-        var hold = requireHold(from, trade, amount);
+        var hold = requireHold(from, trade.toString(), amount);
         move(tx, from, account(recipient), amount, amount, "TRADE_PAY", trade.toString());
-        store.remaining(trade, hold.remaining() - amount);
+        store.remaining(hold.key(), hold.remaining() - amount);
     }
 
     public void releaseTrade(Execution tx, UUID actor, UUID trade, long amount) {
         var from = account(actor);
-        var hold = requireHold(from, trade, amount);
+        var hold = requireHold(from, trade.toString(), amount);
         change(tx, from, from.total(), from.reserved() - amount, "TRADE_RELEASE", trade.toString());
-        store.remaining(trade, hold.remaining() - amount);
+        store.remaining(hold.key(), hold.remaining() - amount);
     }
 
     public void bootstrap(Execution tx, Bootstrap config) {
@@ -136,9 +195,9 @@ public final class Accounting {
 
     public boolean reconciled() { return store.reconciled(); }
 
-    private Hold requireHold(Account account, UUID trade, long amount) {
+    private Hold requireHold(Account account, String key, long amount) {
         positive(amount);
-        Hold hold = store.hold(trade).orElseThrow(() -> new IllegalArgumentException("Unknown trade fund hold"));
+        Hold hold = store.hold(key).orElseThrow(() -> new IllegalArgumentException("Unknown fund hold"));
         if (!hold.account().equals(account.id()) || hold.remaining() < amount) {
             throw new IllegalArgumentException("Funds hold does not match this operation");
         }

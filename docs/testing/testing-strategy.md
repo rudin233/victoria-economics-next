@@ -2,6 +2,8 @@
 
 本文随 INIT-06 落地。INIT-05 的本地验收和对应提交的云端构建均已通过。本文的经济业务验收矩阵供相应功能实现时使用。[INIT-05 云端构建](https://github.com/rudin233/victoria-economics-next/actions/runs/48478611998)
 
+所有本地开发、原型试玩和人工验收服按[部署说明](../../modpack/README.md#本地测试服务端)使用 `online-mode=false`、`enforce-secure-profile=false`，新建、重部署和更新时保留。正式对外运营服不适用。需要认证身份的专项单独记录，历史验收环境及结论保持原样。
+
 ## 1. 测试层次
 
 | 层次 | 工具 / 环境 | 范围 |

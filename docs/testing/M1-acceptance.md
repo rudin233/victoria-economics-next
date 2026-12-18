@@ -46,9 +46,11 @@ M1 的 SQLite 内部交易闭环已通过自动化。负责人确认 ET-15、单
 
 ## A. 启停、开户和内部成交复验手册
 
+本地开发、试玩及人工验收服新建、重部署或更新时均保留 `online-mode=false`、`enforce-secure-profile=false`，不得自动恢复在线认证。见[本地部署说明](../../modpack/README.md#本地测试服务端)。上方历史证据保持原环境记录。下方正向开户、交易和 B 节物品交割要求另行安排的在线认证专项。默认本地环境只能核对启动、时钟和未认证拒绝，不能据此标记认证专项通过。
+
 ### A1. 启停、身份和默认账本
 
-1. 负责人准备新的一次性独立专用服务器目录和新世界，使用 Java 21、Minecraft 1.21.1、NeoForge 21.1.268，`online-mode=true`。将本次发布 JAR 放入 `mods/`，手动启动；开发环境入口是仓库根目录的 `.\gradlew.bat :ve-neoforge:runServer`。发现旧账本或 sidecar 时保留原文件，另选世界。
+1. 负责人准备新的一次性独立专用服务器目录和新世界，使用 Java 21、Minecraft 1.21.1、NeoForge 21.1.268。将本次发布 JAR 放入 `mods/`，手动启动；开发环境入口是仓库根目录的 `.\gradlew.bat :ve-neoforge:runServer`。发现旧账本或 sidecar 时保留原文件，另选世界。
 2. 在 `logs/latest.log` 核查 `Victoria Economics database ready`、`Victoria Economics clock ready`、`Victoria Economics M1 ledger ready; world item conversion acceptance enabled: false` 和 `Done`。如果经济初始化失败，按日志诊断并保留该世界账本。
 3. 两名在线玩家各以自己的实际登录会话执行 `/ve_economy open <请求UUID>`，记录返回的主体 UUID 与账户 UUID。同账号重复相同请求，应返回同一主体和账户。没有专项资金引导设置的初始库，个人余额及库存均为零。执行 `/ve_economy balance <自己的Actor>` 和 `/ve_economy stock <自己的Actor> ve:iron_ingot` 核对。把 Actor 换成另一人的 UUID 应拒绝，控制台直接执行经济写命令也不具备玩家身份。代理授予/撤销和主体限制没有公开游戏命令，使用 [SQLite 自动化证据](M1-design-traceability.md) 验收。
 4. 使用 `ve:unknown` 查询自己的库存，应报未知商品；已知四种商品 `ve:wheat`、`ve:coal`、`ve:iron_ingot`、`ve:bread` 可查询。由负责人使用服务器的普通 `reload` 后再核对目录与余额/库存没有变化。实际非标准堆叠转换归 B 类。
@@ -81,7 +83,7 @@ M1 的 SQLite 内部交易闭环已通过自动化。负责人确认 ET-15、单
 
 如需复验，可使用发布 JAR、独立 NeoForge 21.1.268 实例、Java 21 和一次性隔离世界。实际已通过的场景见本页上方。
 
-1. 在停机状态下为新实例设置 `server.properties` 的 `online-mode=true` 和 `level-name=m1-items-acceptance`。确认该目录为本次验收新建。在 `user_jvm_args.txt` 加入以下 JVM 参数，坐标改为主世界可安全站立的固定位置（半径四格）。由负责人执行独立服务端的 `run.bat nogui` 并连接。核对 `logs/latest.log` 中 `world item conversion acceptance enabled: true`。
+1. 仅在另行批准的在线认证专项环境中，停服后为新实例设置 `level-name=m1-items-acceptance`。确认该目录为本次验收新建。在 `user_jvm_args.txt` 加入以下 JVM 参数，坐标改为主世界可安全站立的固定位置（半径四格）。由负责人执行独立服务端的 `run.bat nogui` 并连接。核对 `logs/latest.log` 中 `world item conversion acceptance enabled: true`。
 
    ```text
    -Dve.m1.items.acceptance=true

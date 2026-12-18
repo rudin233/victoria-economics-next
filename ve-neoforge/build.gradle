@@ -1,3 +1,5 @@
+import java.nio.file.Files
+
 plugins {
     id 'java-library'
     id 'maven-publish'
@@ -19,6 +21,24 @@ base {
     archivesName = mod_id
 }
 
+// Only the local development run. Never ship server.properties in the mod.
+def localDefaults = rootProject.file('modpack/config/local-server/server.properties')
+def localProperties = file('run/server.properties')
+def prepareLocalServer = tasks.register('prepareLocalServer') {
+    doLast {
+        if (!localProperties.exists()) {
+            localProperties.parentFile.mkdirs()
+            Files.copy(localDefaults.toPath(), localProperties.toPath())
+        }
+        def settings = new Properties()
+        localProperties.withInputStream { settings.load(it) }
+        if (['online-mode', 'enforce-secure-profile'].any { settings.getProperty(it) != 'false' }) {
+            throw new GradleException('Check the stopped local server, then run from the repository root: ' +
+                    'python modpack/manage.py local-server --instance ve-neoforge/run')
+        }
+    }
+}
+
 neoForge {
     version = libs.versions.neoforge.get()
     // Make game and loader types available to ordinary JVM tests.
@@ -37,6 +57,7 @@ neoForge {
 
         server {
             server()
+            taskBefore(prepareLocalServer)
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }

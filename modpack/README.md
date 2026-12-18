@@ -6,6 +6,28 @@
 
 finance 复用稳定锁的 foundation 和 stable 阶段，跳过 industry。LDLib2 的 JEI 客户端依赖可选，squaremap 自带 Cloud。正式联合验收不安装探针或演示数据包。历史探针单独编译仍需 JEI API 缓存。载具和 OpenMap 实验暂停。
 
+## 本地测试服务端
+
+本地开发、原型试玩和人工验收统一使用以下 `server.properties` 默认值。新建、重新部署和更新实例都要保留这两项，不得自动恢复在线认证。正式对外运营服独立配置，不适用此规则，不要放在本地测试目录。
+
+```properties
+online-mode=false
+enforce-secure-profile=false
+```
+
+- `manage.py install --side server` 在 `modpack/run/` 下自动应用这两项。客户端和该目录之外的实例不会由安装命令改写认证配置。新文件使用[本机模板](config/local-server/server.properties)，仅绑定 `127.0.0.1`。已有文件保留其他键，包括监听地址、世界名、端口和白名单。
+- Gradle 的 `:ve-neoforge:runServer` 在 `ve-neoforge/run/` 缺少配置时创建同一模板。已有值不符时会在启动前停止。可单独运行 `.\gradlew.bat :ve-neoforge:prepareLocalServer` 核对，不启动游戏。
+- 手动布置、外部目录的本地测试实例或仅更新 JAR 时，确认已停服，在仓库根执行下列命令。把路径换成本次**本地测试**目录。复核两个开关均为 `false`，建议仅监听本机。已有文件中空的 `server-ip` 会监听所有接口，勿将离线服暴露到不受信网络。
+
+```powershell
+$instance = 've-neoforge/run'
+python modpack/manage.py local-server --instance $instance
+if ($LASTEXITCODE) { throw 'Local server configuration failed' }
+Select-String -LiteralPath (Join-Path $instance 'server.properties') -Pattern '^(online-mode|enforce-secure-profile|server-ip|white-list)='
+```
+
+离线模式不校验账号所有权。同名玩家的离线 UUID 可能与在线 UUID 不同，白名单不能证明身份。请用隔离世界，勿沿用线上账本或自动迁移权限。只有[原型](../docs/testing/Prototype-0.1.md)的专用入口支持本机离线试玩。M1 在线身份及物品交割专项仍需单独验证。
+
 ## INIT-08 历史锁与复现
 
 使用 Java 21、Minecraft 1.21.1、NeoForge 21.1.268 和 Python 3.11 或更新版本。下表的客户端与服务端均指物理端。锁定清单逐文件记录原始下载、SHA-512、NeoForge 元数据中的依赖范围和嵌套坐标。发行 JAR 由各实例从官方 CDN 下载，也可共用已校验的本地缓存。
@@ -54,7 +76,7 @@ python modpack/manage.py install --profile stable --side client --cache $cache -
 | `vehicles` | `industry` + Sable、Aeronautics |
 | `openmap` | `industry` + OpenMap |
 
-`list` 显示所选文件和散列，`fetch` 仅准备缓存，`install` 仅布置文件。从新实例安装，现有 JAR、配置的内容不同或发现额外 JAR 时会停止。squaremap 首次运行后可能写入默认设置；重建验收实例时保留原目录作为证据并使用新目录。实验实例始终使用单独目录，地图初始设置仅允许服务器本机访问。
+`list` 显示所选文件和散列，`fetch` 仅准备缓存，`install` 仅布置文件。从新实例安装，现有 JAR、squaremap 配置的内容不同或发现额外 JAR 时会停止。squaremap 首次运行后可能写入默认设置；重建验收实例时保留原目录作为证据并使用新目录。实验实例始终使用单独目录，地图初始设置仅允许服务器本机访问。
 
 ## 构建独立验收探针
 

@@ -42,6 +42,13 @@ public final class SqliteDatabase implements TransactionRunner, AutoCloseable {
         this.schema = schema;
     }
 
+    /** Same M1 database and transaction manager, with an opt-in schema fingerprint for isolated worlds. */
+    public static SqliteDatabase openPrototype(Path path) {
+        var schema = SqliteSchema.current("/db/schema/prototype/region.sql", "/db/schema/prototype/company.sql",
+                "/db/schema/prototype/share.sql", "/db/schema/prototype/batch.sql", "/db/schema/prototype/active.sql");
+        return open(path, schema, file -> SqliteConnections.open(file, false, false));
+    }
+
     public static SqliteDatabase open(Path path) {
         return open(path, SqliteSchema.current(), file -> SqliteConnections.open(file, false, false));
     }

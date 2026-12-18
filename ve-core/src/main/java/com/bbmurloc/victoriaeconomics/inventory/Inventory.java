@@ -117,6 +117,28 @@ public final class Inventory {
         return hold.remaining();
     }
 
+    /** Trusted batch and final-use postings. Caller owns the batch/consumption receipt in this transaction. */
+    public void produce(Execution tx, Key key, long quantity, UUID batch) {
+        positive(quantity);
+        if (actors.requireActive(key.owner()).kind() != Kind.ENTERPRISE) throw new IllegalArgumentException("Invalid producer");
+        var before = position(key);
+        long total = Math.addExact(before.total(), quantity);
+        Math.addExact(total, store.claimed(key.good(), key));
+        Math.addExact(Math.addExact(store.total(key.good()), store.claimed(key.good(), null)), quantity);
+        change(tx, before, total, before.reserved(), "PRODUCTION", batch);
+    }
+
+    public void consume(Execution tx, Key key, long quantity, UUID basis) {
+        positive(quantity);
+        var kind = actors.requireActive(key.owner()).kind();
+        var before = position(key);
+        if ((kind != Kind.ENTERPRISE && kind != Kind.POPULATION) || before.available() < quantity) {
+            throw new IllegalArgumentException("Invalid consumption or unavailable stock");
+        }
+        change(tx, before, before.total() - quantity, before.reserved(),
+                kind == Kind.ENTERPRISE ? "MATERIAL" : "CONSUMPTION", basis);
+    }
+
     public boolean reconciled() { return store.reconciled(); }
 
     /** Reserves space for a deposit or for reversal of an undelivered withdrawal. A claim is not an asset. */

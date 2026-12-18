@@ -9,6 +9,7 @@ import com.bbmurloc.victoriaeconomics.inventory.Inventory;
 import com.bbmurloc.victoriaeconomics.item.ItemTransfers;
 import com.bbmurloc.victoriaeconomics.item.PracticalItemConversion;
 import com.bbmurloc.victoriaeconomics.persistence.sqlite.*;
+import com.bbmurloc.victoriaeconomics.prototype.Prototype;
 import com.bbmurloc.victoriaeconomics.settlement.Settlement;
 import com.bbmurloc.victoriaeconomics.time.EconomicRuntime;
 import com.bbmurloc.victoriaeconomics.time.EconomicScheduler.Execution;
@@ -32,9 +33,12 @@ final class M1Commands {
     private M1Commands() {}
 
     record Application(EconomicRuntime runtime, ActorService actors, Accounting accounts, Inventory stock, Settlement trades,
-                       GoodsCatalog goods, PracticalItemConversion items, SqliteItemTransfers itemRecords) {}
+                       GoodsCatalog goods, PracticalItemConversion items, SqliteItemTransfers itemRecords, Prototype prototype) {}
 
-    static CompletableFuture<Application> initialize(SqliteDatabase database, EconomicRuntime runtime) {
+    record Ledger(ActorService actors, Accounting accounts, Inventory stock, Settlement trades,
+                  GoodsCatalog goods, Prototype prototype) {}
+
+    static Ledger assemble(SqliteDatabase database, boolean prototype) {
         // Registry reads happen on the server thread and the completed catalog is immutable.
         var goods = GoodsCatalog.load(key -> {
             var id = ResourceLocation.parse(key);
@@ -45,9 +49,18 @@ final class M1Commands {
                     && !stack.has(DataComponents.BUNDLE_CONTENTS) && !stack.has(DataComponents.CHARGED_PROJECTILES);
         });
         var actors = new ActorService(new SqliteActors(database));
-        var account = new Accounting(actors, new SqliteAccounting(database));
+        var account = new Accounting(actors, new SqliteAccounting(database), prototype);
         var stock = new Inventory(actors, goods, new SqliteInventory(database));
         var trades = new Settlement(actors, account, stock, goods, new SqliteSettlement(database));
+        var scenario = prototype ? new Prototype(new SqlitePrototype(database), actors, account, stock, trades) : null;
+        return new Ledger(actors, account, stock, trades, goods, scenario);
+    }
+
+    static CompletableFuture<Application> initialize(SqliteDatabase database, EconomicRuntime runtime, Ledger ledger) {
+        var actors = ledger.actors();
+        var account = ledger.accounts();
+        var goods = ledger.goods();
+        var stock = ledger.stock();
         var bootstrap = bootstrap();
         return runtime.ready().thenCompose(unused -> runtime.submit(tx -> {
             new SqliteGoods(database).initialize(goods);
@@ -57,8 +70,8 @@ final class M1Commands {
             if (bootstrap != null) account.bootstrap(tx, bootstrap);
             var records = new SqliteItemTransfers(database);
             var items = new ItemTransfers(depot.id(), actors, stock, goods, records);
-            return new Application(runtime, actors, account, stock, trades, goods,
-                    new PracticalItemConversion(runtime, items), records);
+            return new Application(runtime, actors, account, stock, ledger.trades(), goods,
+                    new PracticalItemConversion(runtime, items), records, ledger.prototype());
         })).thenApply(receipt -> receipt.result());
     }
 

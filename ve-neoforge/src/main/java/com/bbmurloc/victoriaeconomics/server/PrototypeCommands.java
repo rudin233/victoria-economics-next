@@ -78,7 +78,12 @@ final class PrototypeCommands {
         for (Sector sector : DEMO) {
             var firm = Commands.literal(sector.name().toLowerCase(Locale.ROOT));
             firm.then(Commands.literal("show").executes(ctx -> submit(ctx,
-                    (p, tx, player) -> show(p.report(tx, player, sector), tx.at().tick()))));
+                    (p, tx, player) -> {
+                        var r = p.report(tx, player, sector);
+                        if (r.mine().units() == 0 && !player.equals(p.manager(r.firm())) && !r.firm().listed)
+                            return "请通过商品市场查看公开报价";
+                        return show(r, tx.at().tick());
+                    })));
             for (Action action : Action.values()) {
                 if (sector == Sector.FARM && (action == Action.BUY || action == Action.LIMIT)) continue;
                 var command = Commands.literal(action.name().toLowerCase(Locale.ROOT));

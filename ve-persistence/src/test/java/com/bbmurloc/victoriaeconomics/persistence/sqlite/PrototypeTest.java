@@ -18,6 +18,7 @@ import static com.bbmurloc.victoriaeconomics.prototype.Prototype.Plant.*;
 import com.bbmurloc.victoriaeconomics.prototype.Exchange.Command;
 import static com.bbmurloc.victoriaeconomics.prototype.Exchange.Command.*;
 import com.bbmurloc.victoriaeconomics.prototype.ProductionPolicy.Setting;
+import com.bbmurloc.victoriaeconomics.prototype.Governance.Motion;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
@@ -571,7 +572,8 @@ class PrototypeTest {
             w.call(tx -> w.game.exchange(tx, alice, 2, GIVE, 24, 0, charlie, UUID.randomUUID()));
             w.act(BAKERY, RAISE, 0);
             assertThatThrownBy(() -> w.act(BAKERY, INVEST, 0)).hasCauseInstanceOf(IllegalArgumentException.class);
-            w.trade(charlie, APPROVE, 0, 0);
+            long proposal = w.call(tx -> w.game.proposals(2).getFirst().id());
+            w.trade(charlie, APPROVE, proposal, 0);
             w.act(BAKERY, INVEST, 0);
             assertThatThrownBy(() -> w.call(tx -> w.game.act(tx, charlie, BAKERY, START, 0, UUID.randomUUID())))
                     .hasCauseInstanceOf(IllegalArgumentException.class);
@@ -775,6 +777,36 @@ class PrototypeTest {
             assertThat(report.cash().total()).isEqualTo(20000 - KIT_COST - FARM.payroll);
             String next = w.call(tx -> w.game.equipment(tx, bob, f, KIT, 0, null, UUID.randomUUID()));
             assertThat(next).isEqualTo("#2");
+            w.reconcile();
+        }
+    }
+
+
+    @Test void takeoverNeedsSnapshotResolutionAndRevokesManagerOnCommit() throws Exception {
+        integrated = true;
+        long proposal;
+        try (var w = new World()) {
+            w.init();
+            w.partner();
+            w.trade(alice, LIST, 0, 0);
+            w.trade(alice, ASK, 10, 500);
+            w.trade(bob, BID, 10, 500);
+            w.call(tx -> w.game.govern(tx, bob, 2, Motion.APPOINT, 0, bob, UUID.randomUUID()));
+            proposal = w.call(tx -> w.game.proposals(2).getFirst().id());
+            w.trade(alice, ASK, 10, 500);
+            w.trade(bob, BID, 10, 500);
+            assertThatThrownBy(() -> w.trade(bob, APPROVE, proposal, 0)).hasCauseInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> w.call(tx -> w.game.act(tx, bob, 2, START, 0, UUID.randomUUID())))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            w.reconcile();
+        }
+        try (var w = new World()) {
+            w.trade(alice, APPROVE, proposal, 0);
+            assertThatThrownBy(() -> w.act(BAKERY, START, 0)).hasCauseInstanceOf(IllegalArgumentException.class);
+            w.call(tx -> w.game.act(tx, bob, 2, START, 0, UUID.randomUUID()));
+            w.call(tx -> w.game.govern(tx, bob, 2, Motion.DISMISS, 0, null, UUID.randomUUID()));
+            assertThatThrownBy(() -> w.call(tx -> w.game.act(tx, bob, 2, STOP, 0, UUID.randomUUID())))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
             w.reconcile();
         }
     }

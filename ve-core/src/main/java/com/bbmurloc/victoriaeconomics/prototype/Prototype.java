@@ -199,6 +199,8 @@ public final class Prototype {
         actors.requireActive(owner);
         Company f = store.company(number);
         actors.requireActive(f.actor);
+        if (integrated && (action == Action.RAISE || action == Action.DIVIDEND))
+            return govern(tx, player, number, Governance.Motion.valueOf(action.name()), value, null, request);
         if (action != Action.INVEST) {
             var permission = switch (action) {
                 case DIVIDEND -> Permission.DISTRIBUTE_PROFIT;
@@ -245,7 +247,7 @@ public final class Prototype {
                 require((integrated || shares.size() == 1 && shares.getFirst().owner().equals(owner)) && !p.offering(), "本轮已发起或已完成");
                 if (integrated) {
                     f.round = Math.incrementExact(f.round);
-                    store.approve(f.actor, f.round, owner);
+
                 }
                 f.plan = new Plan(p.running(), p.quote(), p.ceiling(), true, p.reason());
                 if (integrated) return "Round " + f.round + " · " + NEW_UNITS + " × " + coins(ISSUE_PRICE);
@@ -253,8 +255,6 @@ public final class Prototype {
             }
             case INVEST -> {
                 var register = store.shares(f.actor);
-                if (integrated) require(store.votes(f.actor, f.round) > register.stream().mapToLong(Share::units).sum() / 2,
-                        "Majority approval required");
                 require(p.offering() && (integrated || register.stream().noneMatch(s -> s.owner().equals(owner))),
                         "没有可认购的定向发行");
                 subscribe(tx, owner, f.actor, NEW_UNITS);
@@ -420,7 +420,29 @@ public final class Prototype {
 
     public List<Order> book(Company f) { return store.book(f.actor); }
     public List<Fill> fills(Company f) { return store.fills(f.actor); }
-    public long approvals(Company f) { return store.votes(f.actor, f.round); }
+    public List<Governance.Proposal> proposals(int number) { return store.proposals(number); }
+    public long weight(long proposal, UUID owner) { return store.weight(proposal, owner); }
+    public UUID manager(Company f) { return new Governance(store, actors).manager(f.actor); }
+
+    public String govern(Execution tx, UUID player, int number, Governance.Motion motion, long value,
+                         UUID target, UUID request) {
+        require(integrated, "Unavailable");
+        UUID owner = participant(tx, player);
+        Company f = store.company(number);
+        actors.requireActive(f.actor);
+        return ActorService.playerRequest(player, request).apply(tx, "p12/govern", () -> {
+            if (motion == Governance.Motion.APPOINT) {
+                require(target != null, "Choose online player");
+                actors.requireActive(personal(tx, target));
+                money.query(target, personal(tx, target));
+            } else require(target == null, "Order terms");
+            if (motion == Governance.Motion.DIVIDEND)
+                require(Math.multiplyExact(value, store.shares(f.actor).stream().mapToLong(Share::units).sum())
+                        <= distributable(f, store.shares(f.actor)), "分红超过可分配收益或可用现金");
+            return new Governance(store, actors).submit(tx, f, player, owner, motion, value, target,
+                    proposal -> execute(tx, f, owner, Action.valueOf(proposal.motion().name()), proposal.value()));
+        }, number, motion, value, String.valueOf(target));
+    }
     public List<Share> register(Company f) { return store.shares(f.actor); }
 
     public String exchange(Execution tx, UUID player, int number, Exchange.Command command,
@@ -429,7 +451,8 @@ public final class Prototype {
         UUID owner = participant(tx, player);
         Company firm = store.company(number);
         if (command != Exchange.Command.CANCEL) actors.requireActive(firm.actor);
-        if (command == Exchange.Command.LIST) actors.authorize(player, firm.actor, Permission.ISSUE_SHARES);
+        if (command == Exchange.Command.LIST || command == Exchange.Command.APPROVE)
+            return govern(tx, player, number, Governance.Motion.valueOf(command.name()), quantity, null, request);
         return ActorService.playerRequest(player, request).apply(tx, "p06/exchange", () -> {
             UUID target = null;
             if (command == Exchange.Command.GIVE) {

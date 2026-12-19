@@ -9,11 +9,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public final class SqlitePrototype implements PrototypeRepository {
+public final class SqlitePrototype extends SqliteGovernance implements PrototypeRepository {
     private final SqliteDatabase database;
 
     public SqlitePrototype(SqliteDatabase database) { this.database = database; }
-    private SqliteUnitOfWork db() { return database.currentWrite(); }
+    @Override SqliteUnitOfWork db() { return database.currentWrite(); }
 
     @Override public Optional<Region> region() {
         return db().query("SELECT * FROM p01_region", r -> new Region(UUID.fromString(r.getString("founder")),
@@ -207,17 +207,6 @@ public final class SqlitePrototype implements PrototypeRepository {
                 r -> new Fill(firm, UUID.fromString(r.getString(3)), UUID.fromString(r.getString(4)),
                         r.getLong(5), r.getLong(6), r.getLong(7), r.getLong(8), r.getLong(9)),
                 firm.toString(), com.bbmurloc.victoriaeconomics.prototype.Scenario.CHART);
-    }
-
-    @Override public void approve(UUID firm, int round, UUID owner) {
-        db().update("INSERT INTO p06_votes VALUES(?,?,?) ON CONFLICT DO NOTHING", firm.toString(), round, owner.toString());
-    }
-
-    @Override public long votes(UUID firm, int round) {
-        return db().query("""
-                SELECT coalesce(sum(s.units),0) FROM p06_votes v JOIN p01_share s
-                ON v.company=s.company AND v.owner=s.owner WHERE v.company=? AND v.round=?
-                """, r -> r.getLong(1), firm.toString(), round).getFirst();
     }
 
     @Override public void observe(int company, long tick, Operations x) {

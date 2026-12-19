@@ -17,6 +17,7 @@ public final class Scenario {
     public static final int ORE_DEPOSIT = 3600, COAL_DEPOSIT = 2400, FUEL = 5;
     public static final long INDUSTRIAL_LIMIT = 230;
     // Integrated experiment, isolated from archived worlds. Fixed equipment stock is finite.
+    public static final long BALLOT_PERIOD = com.bbmurloc.victoriaeconomics.time.EconomicCalendar.DEFAULT.dayLength();
     public static final int BOOK_LIMIT = 32, ORDER_LIMIT = 10000, CHART = 16;
     public static final int PLAYERS = 12, FIRMS = 24, MACHINES = 4, KIT_POOL = 32;
     public static final int GRACE = 60, WEAR = 1, HEALTH_FLOOR = 0, STAFF = 400;

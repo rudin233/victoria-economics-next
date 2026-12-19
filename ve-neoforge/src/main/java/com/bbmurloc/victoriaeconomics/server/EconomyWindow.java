@@ -22,8 +22,8 @@ import static com.bbmurloc.victoriaeconomics.prototype.Scenario.*;
 /** One menu per connection. The only synchronized value travels server -> client. */
 public final class EconomyWindow {
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("victoria_economics", "economy");
-    private static final String[] PAGES = {"overview", "company", "goods", "finance", "equity", "policy"};
-    private static final String[] ACTIONS = {"FARM BAKERY MINE PIT MILL WORKS", "START STOP KIT INSTALL REMOVE RETIRE", "PRICE LIMIT BUY ORDER", "DIVIDEND", "RAISE APPROVE INVEST LIST BID ASK CANCEL GIVE", "FULL CAPPED TARGET BUFFER FLOOR PRICE LIMIT"};
+    private static final String[] PAGES = {"overview", "company", "goods", "finance", "equity", "policy", "board"};
+    private static final String[] ACTIONS = {"FARM BAKERY MINE PIT MILL WORKS", "START STOP KIT INSTALL REMOVE RETIRE", "PRICE LIMIT BUY ORDER", "DIVIDEND", "RAISE APPROVE INVEST LIST BID ASK CANCEL GIVE", "FULL CAPPED TARGET BUFFER FLOOR PRICE LIMIT", "APPOINT DISMISS APPROVE REJECT RAISE DIVIDEND LIST"};
     private final TextField firm = new TextField().setText("1");
     private final TextField price = new TextField().setText("0.40");
     private final TextField quantity = new TextField().setText("20");
@@ -214,7 +214,7 @@ public final class EconomyWindow {
         var parts = form.split("\\|", -1);
         if (parts.length != 6 || form.chars().anyMatch(Character::isISOControl)) return false;
         busy = true;
-        var target = parts[0].equals("GIVE") ? server.getPlayerList().getPlayerByName(parts[4]) : null;
+        var target = (parts[0].equals("GIVE") || parts[0].equals("APPOINT")) ? server.getPlayerList().getPlayerByName(parts[4]) : null;
         UUID recipient = target == null || target instanceof FakePlayer ? null : target.getUUID();
         int district = district(sp.getBlockX(), sp.getBlockZ());
         var site = form.startsWith("INSTALL|") ? ProductionSites.latest(sp) : null;
@@ -260,6 +260,8 @@ public final class EconomyWindow {
             case "RAISE", "INVEST" -> NEW_UNITS + " × " + coins(ISSUE_PRICE);
             case "FARM", "BAKERY", "MINE", "PIT", "MILL", "WORKS" -> reference.getValue() + " ×" + quantity.getValue() + " @" + coins(ISSUE_PRICE);
             case "ORDER" -> "#" + reference.getValue() + " ×" + quantity.getValue() + " @" + price.getValue();
+            case "APPOINT" -> reference.getValue();
+            case "APPROVE", "REJECT" -> "#" + quantity.getValue();
             case "GIVE" -> reference.getValue() + " ×" + quantity.getValue();
             case "BID", "ASK" -> quantity.getValue() + " @" + price.getValue();
             case "CANCEL", "INSTALL", "REMOVE", "RETIRE" -> "#" + quantity.getValue();
@@ -271,6 +273,9 @@ public final class EconomyWindow {
 
     private static Component message(String text) {
         return switch (text) {
+            case "No manager" -> tr("vacant");
+            case "Stale ballot" -> tr("stale");
+            case "Open ballot" -> tr("exists");
             case "In use" -> tr("inUse");
             case "At target" -> tr("atTarget");
             case "Cash floor" -> tr("cashFloor");

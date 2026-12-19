@@ -26,10 +26,13 @@ final class EconomyForm {
         UUID request = UUID.fromString(a[5]);
         switch (a[0]) {
             case "refresh" -> {}
-            case "LIST", "APPROVE", "BID", "ASK", "CANCEL", "GIVE" -> {
+            case "REJECT", "APPOINT", "DISMISS", "APPROVE" -> game.govern(tx, player, number,
+                    com.bbmurloc.victoriaeconomics.prototype.Governance.Motion.valueOf(a[0]),
+                    a[0].equals("APPROVE") || a[0].equals("REJECT") ? Long.parseLong(a[3]) : 0, recipient, request);
+            case "LIST", "BID", "ASK", "CANCEL", "GIVE" -> {
                 var command = Exchange.Command.valueOf(a[0]);
                 long units = switch (command) {
-                    case LIST, APPROVE -> 0;
+                    case LIST -> 0;
                     default -> Long.parseLong(a[3]);
                 };
                 long price = command == Exchange.Command.BID || command == Exchange.Command.ASK
@@ -91,6 +94,26 @@ final class EconomyForm {
         statistics(extra, "allTime", game.operations(number, -1));
         statistics(extra, "today", game.operations(number, day));
         if (day > 0) statistics(extra, "previous", game.operations(number, day - 1));
+        var manager = game.manager(f);
+        boolean internal = player.equals(manager) || r.mine().units() > 0;
+        if (internal || f.listed) extra.append("\nboard|manager|").append(manager == null ? "—" :
+                (player.equals(manager) ? "* " : "") + manager);
+        extra.append("\nboard|authority|").append(player.equals(manager) ? "✓" : "—");
+        for (var motion : game.proposals(number)) {
+            long weight = game.weight(motion.id(), r.mine().owner());
+            if (!internal && !f.listed && weight == 0) continue;
+            extra.append("\nboard|").append(motion.motion()).append("|#").append(motion.id())
+                    .append("\nboard|").append(motion.state(m.tick())).append("|")
+                    .append(motion.yes()).append(" / ").append(motion.no()).append(" / ").append(motion.total());
+            if (motion.target() != null) extra.append("\nboard|nominee|").append(motion.target());
+            switch (motion.motion()) {
+                case DIVIDEND -> extra.append("\nboard|DIVIDEND|").append(coins(motion.value()));
+                case RAISE -> extra.append("\nboard|offer|").append(NEW_UNITS).append(" × ").append(coins(ISSUE_PRICE));
+                default -> {}
+            }
+            if (motion.state(m.tick()).equals("OPEN"))
+                extra.append("\nboard|ballot|").append(weight).append(" / ").append(motion.deadline());
+        }
         securities(game, r, extra);
         for (var stats : game.indicators()) {
             var local = stats.local();
@@ -126,7 +149,7 @@ final class EconomyForm {
             extra.append("\ncompany|machine|#").append(kit.id()).append(" ").append(kit.health()).append("% @").append(coins(kit.cost())).append(" ")
                     .append(kit.site() == null ? "—" : kit.site().key());
         }
-        return "*|" + f.sector + "|#" + number + " " + f.name
+        String result = "*|" + f.sector + "|#" + number + " " + f.name
                 + "\noverview|tick|" + m.tick() + "\noverview|wallet|" + coins(m.wallet())
                 + "\ncompany|plan|" + f.plan().reason()
                 + (number <= 2 ? "" : "\ncompany|marker." + f.sector + "|")
@@ -140,6 +163,12 @@ final class EconomyForm {
                 + "\nequity|paid|" + coins(r.mine().capital()) + " / " + coins(r.mine().dividends())
                 + "\nequity|offer|" + (f.plan().offering() ? NEW_UNITS + " × " + coins(ISSUE_PRICE) : "—")
                 + extra;
+        if (internal) return result;
+        // Public supply is a standing offer. Never transmit private sites, plans, cargo or unlisted accounts.
+        return result.lines().filter(line -> !line.startsWith("policy|") && !line.startsWith("company|")
+                && !line.startsWith("goods|cargo|") && !line.startsWith("goods|quote|")
+                && !line.startsWith("equity|holder|") && (f.listed || !line.startsWith("finance|")))
+                .collect(java.util.stream.Collectors.joining("\n"));
     }
 
     private static void securities(Prototype game, Prototype.Report r, StringBuilder out) {
@@ -150,7 +179,7 @@ final class EconomyForm {
         long reserved = 0;
         for (Order o : orders) if (!o.bid() && o.owner().equals(me)) reserved += o.remaining();
         out.append("\nequity|listed|").append(firm.listed ? "✓" : "—")
-                .append("\nequity|votes|").append(firm.round).append(" / ").append(game.approvals(firm))
+                .append("\nequity|votes|").append(firm.round)
                 .append("\nequity|sellheld|").append(reserved)
                 .append("\nequity|last|").append(fills.isEmpty() ? "—" : coins(fills.getFirst().price()));
         if (!fills.isEmpty()) {

@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** Prototype-specific facts in the current M1 writer transaction. No shadow cash or stock quantities. */
-public interface PrototypeRepository {
+public interface PrototypeRepository extends Governance.Port {
     record Region(UUID founder, UUID invited, boolean joined, UUID treasury, UUID residents, long tick,
                   long income, long purchased, long spending) {}
     record Batch(UUID id, UUID company, long start, long due, int workers, long payroll,
@@ -25,8 +25,6 @@ public interface PrototypeRepository {
     void fill(Fill fill);
     List<Fill> fills(UUID firm);
     void position(Execution tx, UUID firm, Share position);
-    void approve(UUID firm, int round, UUID owner);
-    long votes(UUID firm, int round);
     record Plan(boolean running, long quote, long ceiling, boolean offering, String reason) {}
     record Costs(long materials, long finished, long revenue, long cogs, long wages, long purchases,
                  long loss, long retired) {

@@ -20,7 +20,7 @@ class PrototypeCommandsTest {
         var dispatcher = new CommandDispatcher<CommandSourceStack>();
         PrototypeCommands.register(dispatcher);
         var root = dispatcher.getRoot().getChild("vep");
-        for (String path : new String[]{"init", "invite name", "join", "status", "farm start", "farm stop",
+        for (String path : new String[]{"ui", "init", "invite name", "join", "status", "farm start", "farm stop",
                 "farm show", "farm price amount", "bakery buy amount ticket", "bakery limit amount",
                 "bakery start", "bakery stop", "bakery raise", "bakery invest", "bakery show",
                 "bakery dividend amount ticket"}) {

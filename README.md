@@ -3,7 +3,13 @@
 Victoria Economics is a Minecraft 1.21.1 mod built with NeoForge and Java 21.
 Import the repository root as a Gradle project in IntelliJ IDEA.
 
-## Prototype 0.1
+## Integrated prototype 0.6
+
+[Playtest guide](docs/testing/Prototype-Integrated.md) · [Progress](docs/development/Prototype-Progress.md) · [Experimental settings](docs/development/Prototype-Temporary-Decisions.md)
+
+Use the isolated finance client and dedicated loopback server. The integrated build uses `-Dve.prototype=0.6` and a fresh `ve-prototype-integrated` world. Open the LDLib2 menu with V or `/vep ui`. Refresh the selected firm before confirming actions. Real game acceptance remains pending.
+
+## Prototype 0.1 (archived build only)
 
 [试玩指南 · Minecraft command walkthrough](docs/testing/Prototype-0.1.md) · [Isolation and accounting](docs/decisions/0008-prototype-economic-loop.md)
 

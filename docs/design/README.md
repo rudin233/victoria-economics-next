@@ -43,3 +43,5 @@ F0-D01～08 已批准。[F0 已关闭](../testing/F0-closeout.md)。finance 为�
 6. [F0-B 工程精简](../development/F0-B-recommendations.md) 记录选型和验收条件。
 
 四份输入原件保存在研究目录，原日期、建议路径和提交状态按来源读取。[EXP V1.0](../research/finance-redesign/VE-Core-Gameplay-Design-v1.0.md) · [FIN V2.0](../research/finance-redesign/VE-Core-Gameplay-Design-v2.0.md) · [增量修订提案](../research/finance-redesign/VE-Server-Design-v2.0-Revision-Proposal.md) · [路线原稿](../research/finance-redesign/VE-Development-Roadmap-v2.0.md)
+
+本轮授权的[综合原型](../testing/Prototype-Integrated.md)提前试验创业、生产资产、地区运输与证券交易。仅在隔离测试世界扩展粗铁和通用机床，见 [ADR-009](../decisions/0009-integrated-prototype.md) 及[实验值](../development/Prototype-Temporary-Decisions.md)。正式路线、目录和直接交割审批边界不变。

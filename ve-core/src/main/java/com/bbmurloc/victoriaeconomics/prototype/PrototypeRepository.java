@@ -12,7 +12,21 @@ public interface PrototypeRepository {
                   long income, long purchased, long spending) {}
     record Batch(UUID id, UUID company, long start, long due, int workers, long payroll,
                  long input, long inputCost, long output) {}
-    record Share(UUID owner, long units, long capital, long dividends) {}
+    record Share(UUID owner, long units, long capital, long dividends, long basis, long realized) {
+        public Share(UUID owner, long units, long capital, long dividends) {
+            this(owner, units, capital, dividends, capital, 0);
+        }
+    }
+    record Order(long id, UUID firm, UUID owner, boolean bid, long price, long remaining, UUID hold) {}
+    record Fill(UUID firm, UUID buyer, UUID seller, long units, long price, long bid, long ask, long tick) {}
+    List<Order> book(UUID firm);
+    void place(Order order, long tick);
+    void reduce(Order order, long units);
+    void fill(Fill fill);
+    List<Fill> fills(UUID firm);
+    void position(Execution tx, UUID firm, Share position);
+    void approve(UUID firm, int round, UUID owner);
+    long votes(UUID firm, int round);
     record Plan(boolean running, long quote, long ceiling, boolean offering, String reason) {}
     record Costs(long materials, long finished, long revenue, long cogs, long wages, long purchases) {
         public long profit() { return revenue - cogs; }
@@ -24,10 +38,23 @@ public interface PrototypeRepository {
         public final Sector sector;
         public final UUID actor;
         public final String asset;
+        public final int number;
+        public final String name;
+        public final int district;
+        public long fuelCost;
+        public boolean listed;
+        public int round;
         Plan plan;
         Costs costs;
 
         public Company(Sector sector, UUID actor, String asset, Plan plan, Costs costs) {
+            this(sector, actor, asset, plan, costs, sector.ordinal() + 1, sector.label, 0);
+        }
+
+        public Company(Sector sector, UUID actor, String asset, Plan plan, Costs costs, int number, String name, int district) {
+            this.number = number;
+            this.name = name;
+            this.district = district;
             this.sector = sector;
             this.actor = actor;
             this.asset = asset;
@@ -45,7 +72,25 @@ public interface PrototypeRepository {
 
     Optional<Region> region();
     void save(Region region);
-    Company company(Sector sector);
+    record Site(int x, int y, int z, Sector type) {
+        public String key() { return x + ":" + y + ":" + z; }
+        public static Site parse(String key, Sector type) {
+            var p = key.split(":");
+            return new Site(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]), type);
+        }
+    }
+    record Machine(int id, int company, Site site, long cost, int idle, int health, int credit, boolean working) {}
+    record Sale(long tick, long price, long quantity) {}
+    List<Sale> history(int district, String good, int limit);
+    long extracted(int district, Sector sector);
+    List<Machine> machines();
+    void save(Machine machine);
+    List<Company> companies();
+    default Company company(int number) {
+        return companies().stream().filter(f -> f.number == number).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Unknown firm"));
+    }
+    default Company company(Sector sector) { return company(sector.ordinal() + 1); }
     void save(Company firm);
     Optional<Batch> active(UUID company);
     void start(Batch batch);
@@ -53,4 +98,14 @@ public interface PrototypeRepository {
     List<Share> shares(UUID company);
     void issue(Execution tx, UUID company, Share share);
     void distribute(UUID company, UUID owner, long amount);
+    int grants();
+    int publicKits();
+
+    record Local(int district, UUID residents, long income, long purchased, long spending) {}
+    record Shipment(UUID id, int buyer, String good, long quantity, long landed, long due) {}
+    List<Local> locals();
+    void save(Local local);
+    List<Shipment> cargo();
+    void ship(Shipment shipment);
+    void deliver(UUID id, long tick);
 }

@@ -363,7 +363,8 @@ class EconomicRuntimeTest {
             }));
             long start = System.nanoTime();
             get(clock.advance(new EconomicDuration(100)));
-            eventually(() -> clock.snapshot().clock().committed().tick() == 100);
+            // Measure the 100 durable writes even on slow Windows CI disks. This sample is not a 5 s SLA.
+            eventually(() -> clock.snapshot().clock().committed().tick() == 100, Duration.ofSeconds(30));
             assertThat(intents(database)).hasSize(100);
             System.out.printf("Economic SQLite sample: 100 boundaries in %.2f ms, latest queue wait %.3f ms%n",
                     (System.nanoTime() - start) / 1_000_000.0, clock.snapshot().lastQueueWaitNanos() / 1_000_000.0);
@@ -434,7 +435,11 @@ class EconomicRuntimeTest {
     }
 
     private static void eventually(BooleanSupplier condition) throws InterruptedException {
-        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        eventually(condition, Duration.ofSeconds(5));
+    }
+
+    private static void eventually(BooleanSupplier condition, Duration timeout) throws InterruptedException {
+        long deadline = System.nanoTime() + timeout.toNanos();
         while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
             Thread.sleep(1);
         }

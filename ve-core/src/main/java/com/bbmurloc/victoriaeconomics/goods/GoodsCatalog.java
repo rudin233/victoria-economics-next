@@ -28,6 +28,7 @@ public final class GoodsCatalog {
             if ((tradable || convertible) && !storable) throw new IllegalArgumentException("Invalid good flags");
         }
         public String semanticKey() {
+            if (id.equals("ve:machine_tool")) return id + "|ABSTRACT|1|" + storable + "|" + tradable + "|" + convertible;
             return id + "|" + item + "|ITEM|1|empty-patch-v1|" + storable + "|" + tradable + "|" + convertible;
         }
     }
@@ -103,5 +104,13 @@ public final class GoodsCatalog {
         if (key == null || !key.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
             throw new IllegalArgumentException("Invalid goods identifier");
         }
+    }
+
+    /** Prototype only. A machine tool has no physical inventory representation. */
+    public static GoodsCatalog prototype(Predicate<String> supportedItem) {
+        var definitions = new java.util.ArrayList<>(load(supportedItem).definitions());
+        definitions.add(new Good("ve:raw_iron", "minecraft:raw_iron", Category.RESOURCE, true, true, false));
+        definitions.add(new Good("ve:machine_tool", "ve:machine_tool", Category.MATERIAL, true, true, false));
+        return new GoodsCatalog(definitions, id -> id.equals("ve:machine_tool") || supportedItem.test(id));
     }
 }

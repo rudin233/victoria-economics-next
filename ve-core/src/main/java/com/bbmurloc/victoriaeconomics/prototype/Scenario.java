@@ -2,7 +2,7 @@ package com.bbmurloc.victoriaeconomics.prototype;
 
 import java.util.UUID;
 
-/** Adjustable isolated 0.1 assumptions. Money in hundredths, duration in public economic ticks.
+/** Adjustable isolated prototype assumptions. Money in hundredths, duration in public economic ticks.
  * Use a fresh test world when changing these inputs. */
 public final class Scenario {
     private Scenario() {}
@@ -13,12 +13,45 @@ public final class Scenario {
     public static final int FOUNDER_UNITS = 20, NEW_UNITS = 10;
     public static final long ISSUE_PRICE = 1_000, MAX_QUOTE = 100_000;
     public static final String WHEAT = "ve:wheat", BREAD = "ve:bread";
+    public static final String ORE = "ve:raw_iron", COAL = "ve:coal", INGOT = "ve:iron_ingot", TOOL = "ve:machine_tool";
+    public static final int ORE_DEPOSIT = 3600, COAL_DEPOSIT = 2400, FUEL = 5;
+    public static final long INDUSTRIAL_LIMIT = 230;
+    // Integrated experiment, isolated from archived worlds. Fixed equipment stock is finite.
+    public static final int BOOK_LIMIT = 32, ORDER_LIMIT = 10000, CHART = 16;
+    public static final int PLAYERS = 12, FIRMS = 24, MACHINES = 4, KIT_POOL = 32;
+    public static final int GRACE = 6, WEAR = 5, HEALTH_FLOOR = 20, STAFF = 400;
+    public static final long KIT_COST = 3000, CAPITAL_LIMIT = 100_000;
+    public record District(int workers, int demand, long wealth, int wagePercent, int wheat, int ore, int coal) {}
+    public static final java.util.List<District> REGIONS = java.util.List.of(
+            new District(STAFF, DEMAND, WEALTH, 100, 30, ORE_DEPOSIT, COAL_DEPOSIT),
+            new District(250, 8, 15000, 85, 24, 9000, 5400),
+            new District(500, 16, 35000, 115, 36, 1800, 1200));
+    public static final int MAX_SHIPMENTS = 8, EDGE = 128, FREIGHT = 3;
+    public static int district(int x, int z) { return x < -EDGE ? 1 : x >= EDGE ? 2 : 0; }
+    public static int distance(int a, int b) { return a == b ? 0 : a == 0 || b == 0 ? 1 : 2; }
+    public static long supply() { return PLAYERS * PLAYER + REGIONS.stream().mapToLong(District::wealth).sum(); }
+    public static final java.util.List<Sector> DEMO = java.util.List.of(Sector.FARM, Sector.BAKERY);
     // Reserved system executor identities, never supplied by a player or bound to a personal actor.
     static final UUID SALES = new UUID(0, 101), PROCUREMENT = new UUID(0, 102), HOUSEHOLDS = new UUID(0, 103);
 
     public enum Sector {
         FARM("示范农场", "plain/plot-01", WHEAT, 60, 900, 0, 30, 300, 40),
-        BAKERY("面包厂", "plain/oven-01", BREAD, 40, 800, 30, 10, 100, 260);
+        BAKERY("面包厂", "plain/oven-01", BREAD, 40, 800, 30, 10, 100, 260),
+        MINE("铁矿场", "mine", ORE, 30, 600, 0, 20, 200, 40),
+        PIT("煤场", "pit", COAL, 20, 400, 0, 20, 200, 30),
+        MILL("冶炼厂", "mill", INGOT, 25, 500, 10, 10, 100, 130),
+        WORKS("机床厂", "works", TOOL, 30, 600, 10, 1, 10, 2400);
+
+        public String material() {
+            return switch (this) {
+                case BAKERY -> WHEAT;
+                case MILL -> ORE;
+                case WORKS -> INGOT;
+                default -> "";
+            };
+        }
+
+        public boolean needs(String id) { return material().equals(id) || this == MILL && COAL.equals(id); }
 
         public final String label, asset, good;
         public final int workers, input, output, capacity;

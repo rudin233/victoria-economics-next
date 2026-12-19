@@ -1,0 +1,10 @@
+firm,good,price,volume,firstTick,lastTick
+1,ve:wheat,40,810,40,1640
+1,ve:wheat,60,630,400,1200
+2,ve:bread,260,528,60,1700
+3,ve:wheat,40,480,100,1260
+3,ve:wheat,60,450,580,1180
+4,ve:bread,185,50,300,380
+4,ve:bread,260,120,100,540
+5,ve:bread,290,30,240,280
+6,ve:coal,30,580,100,5880

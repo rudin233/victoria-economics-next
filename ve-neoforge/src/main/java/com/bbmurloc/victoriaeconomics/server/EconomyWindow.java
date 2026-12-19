@@ -22,13 +22,21 @@ import static com.bbmurloc.victoriaeconomics.prototype.Scenario.*;
 /** One menu per connection. The only synchronized value travels server -> client. */
 public final class EconomyWindow {
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("victoria_economics", "economy");
-    private static final String[] PAGES = {"overview", "company", "goods", "finance", "equity"};
-    private static final String[] ACTIONS = {"FARM BAKERY MINE PIT MILL WORKS", "START STOP KIT INSTALL REMOVE", "PRICE LIMIT BUY ORDER", "DIVIDEND", "RAISE APPROVE INVEST LIST BID ASK CANCEL GIVE"};
+    private static final String[] PAGES = {"overview", "company", "goods", "finance", "equity", "policy", "board", "regions"};
+    private static final String[] ACTIONS = {"FARM BAKERY MINE PIT MILL WORKS", "START STOP KIT INSTALL REMOVE RETIRE", "PRICE LIMIT BUY ORDER", "DIVIDEND", "RAISE INVEST LIST BID ASK CANCEL GIVE", "FULL CAPPED TARGET BUFFER FLOOR PRICE LIMIT", "APPOINT DISMISS APPROVE REJECT RAISE DIVIDEND LIST", "LOCAL IMPORT ORDER MOVE"};
     private final TextField firm = new TextField().setText("1");
     private final TextField price = new TextField().setText("0.40");
     private final TextField quantity = new TextField().setText("20");
     private final TextField reference = new TextField().setText("River");
-    private final Label status = new Label().setValue(tr("ready"));
+    private final ScrollerView status = new ScrollerView();
+    private int column;
+    public interface Metrics {
+        int width();
+        int height();
+        int pixels(String text);
+    }
+    public static Metrics metrics;
+    private Metrics font;
     private final ScrollerView rows = new ScrollerView();
     private final UIElement actions = new UIElement();
     private final SyncValue<String> snapshot = new SyncValue<>("economy", String.class, "");
@@ -61,7 +69,11 @@ public final class EconomyWindow {
 
     private EconomyWindow(Player player) {
         boolean client = player.level().isClientSide();
-        var body = row(206).layout(s -> s.width(308).paddingAll(5))
+        font = client ? metrics : null;
+        int width = font == null ? 312 : Math.clamp(font.width() - 8, 312, 640);
+        int height = font == null ? 232 : Math.clamp(font.height() - 8, 232, 420);
+        column = width - 100;
+        var body = row(height).layout(s -> s.width(width).paddingAll(5))
                 .style(s -> s.background(new ColorRectTexture(0xfa102331)));
         var nav = new UIElement().layout(s -> s.width(71));
         nav.addChild(new Label().setValue(Component.literal("§6VE  /  §f◆")));
@@ -76,17 +88,18 @@ public final class EconomyWindow {
         nav.addChild(firm);
         nav.addChild(button("refresh", 68, () -> { if (client) submit("refresh"); }));
         nav.addChild(button("confirm", 68, () -> { if (client && pending != null) submit(pending); }));
-        var right = new UIElement().layout(s -> s.width(227).paddingAll(3))
+        var right = new UIElement().layout(s -> s.width(width - 81).paddingAll(3))
                 .style(s -> s.background(new ColorRectTexture(0xff193442)));
-        rows.layout(s -> s.height(108).flexShrink(0));
+        rows.layout(s -> s.height(height - 110).flexShrink(0));
         var fields = row(19);
         price.layout(s -> s.width(54).height(17));
-        quantity.layout(s -> s.width(34).height(17));
-        reference.layout(s -> s.width(67).height(17));
+        quantity.layout(s -> s.width(38).height(17));
+        reference.layout(s -> s.width(column - 144).height(17));
         fields.addChildren(new Label().setValue(tr("amount")), price,
                 new Label().setValue(Component.literal(" × ")), quantity,
                 new Label().setValue(Component.literal(" # ")), reference);
         actions.layout(s -> s.height(39).flexShrink(0));
+        status.layout(s -> s.height(34).flexShrink(0));
         right.addChildren(rows, fields, actions, status);
         snapshot.setAcceptSync(client);
         snapshot.setToSync(!client);
@@ -97,6 +110,7 @@ public final class EconomyWindow {
                 new SyncValueHolder<>("accepted", Boolean.class, false), values ->
                 player instanceof ServerPlayer sp && values[0] instanceof String form && request(sp, form)));
         if (client) {
+            notice(tr("ready"));
             snapshot.addListener(value -> {
                 data = value;
                 var lines = data.split("\n");
@@ -119,17 +133,17 @@ public final class EconomyWindow {
         if (busy) return;
         String input = form(action);
         if (!action.equals("refresh") && !input.equals(confirmed)) {
-            status.setValue(tr("check"));
+            notice(tr("check"));
             pending = null;
             return;
         }
         pending = null;
         busy = true;
-        status.setValue(tr("wait"));
+        notice(tr("wait"));
         if (!rpc.<Boolean>send(ok -> { if (!ok) denied(); }, input + "|" + UUID.randomUUID())) denied();
     }
 
-    private void denied() { busy = false; status.setValue(tr("denied")); }
+    private void denied() { busy = false; notice(tr("denied")); }
 
     private String confirmed;
 
@@ -140,46 +154,43 @@ public final class EconomyWindow {
         if (!data.isEmpty()) {
             String[] result = lines[0].split("\\|", 3);
             if (result.length == 3)
-                status.setValue(Component.empty().append(tr(result[1])).append(" ").append(message(result[2])));
+                notice(Component.empty().append(tr(result[1])).append(" ").append(message(result[2])));
         }
         var heading = row(15);
         heading.addChild(new Label().setValue(Component.empty().append("§6").append(tr(PAGES[page]))));
         rows.addScrollViewChild(heading);
-        rows.addScrollViewChild(new Label().setValue(tr("guide." + PAGES[page])));
+        wrap(rows, tr("guide." + PAGES[page]).getString(), "", column);
         for (int i = 1; i < lines.length; i++) {
             String[] cells = lines[i].split("\\|", 3);
             if (!cells[0].equals("*") && !cells[0].equals(PAGES[page])) continue;
             if (cells.length != 3) continue;
             if (cells[1].startsWith("marker.")) {
-                rows.addScrollViewChild(new Label().setValue(tr(cells[1])));
+                wrap(rows, tr(cells[1]).getString(), "", column);
                 continue;
             }
             if (cells[1].equals("chart")) {
                 chart(cells[2]);
                 continue;
             }
-            var line = row(14);
-            var label = new Label().setValue(Component.empty().append("§b").append(tr(cells[1])));
-            label.layout(s -> s.width(85));
-            line.addChildren(label, new Label().setValue(cells[1].equals("plan")
-                    ? message(cells[2]) : Component.literal(cells[2])));
-            rows.addScrollViewChild(line);
+            String title = tr(cells[1]).getString();
+            String value = cells[1].equals("plan") ? message(cells[2]).getString() : cells[2];
+            field(title, value);
         }
-        rows.addScrollViewChild(new Label().setValue(tr("hint." + PAGES[page])));
+        wrap(rows, tr("hint." + PAGES[page]).getString(), "§e", column);
         int index = 0;
         UIElement bar = null;
         for (String name : ACTIONS[page].split(" ")) {
             if (name.isEmpty()) continue;
             if (index++ % 4 == 0) actions.addChild(bar = row(19));
-            bar.addChild(button(name, 54, () -> {
+            bar.addChild(button(name, (column + 4) / 4, () -> {
                 if (busy) return;
                 if (!firm.getValue().equals(selection)) {
-                    status.setValue(tr("ready"));
+                    notice(tr("ready"));
                     return;
                 }
                 pending = name;
                 confirmed = form(name);
-                status.setValue(Component.empty().append(tr("check")).append(" #" + firm.getValue() + " ")
+                notice(Component.empty().append(tr("check")).append(" #" + firm.getValue() + " ")
                         .append(tr(name)).append(" " + terms(name)));
             }));
         }
@@ -203,7 +214,7 @@ public final class EconomyWindow {
         var parts = form.split("\\|", -1);
         if (parts.length != 6 || form.chars().anyMatch(Character::isISOControl)) return false;
         busy = true;
-        var target = parts[0].equals("GIVE") ? server.getPlayerList().getPlayerByName(parts[4]) : null;
+        var target = (parts[0].equals("GIVE") || parts[0].equals("APPOINT")) ? server.getPlayerList().getPlayerByName(parts[4]) : null;
         UUID recipient = target == null || target instanceof FakePlayer ? null : target.getUUID();
         int district = district(sp.getBlockX(), sp.getBlockZ());
         var site = form.startsWith("INSTALL|") ? ProductionSites.latest(sp) : null;
@@ -249,16 +260,28 @@ public final class EconomyWindow {
             case "RAISE", "INVEST" -> NEW_UNITS + " × " + coins(ISSUE_PRICE);
             case "FARM", "BAKERY", "MINE", "PIT", "MILL", "WORKS" -> reference.getValue() + " ×" + quantity.getValue() + " @" + coins(ISSUE_PRICE);
             case "ORDER" -> "#" + reference.getValue() + " ×" + quantity.getValue() + " @" + price.getValue();
+            case "MOVE" -> "#" + quantity.getValue() + " → #" + reference.getValue() + " " + tr("atCost").getString();
+            case "APPOINT" -> reference.getValue();
+            case "APPROVE", "REJECT" -> "#" + quantity.getValue();
             case "GIVE" -> reference.getValue() + " ×" + quantity.getValue();
             case "BID", "ASK" -> quantity.getValue() + " @" + price.getValue();
-            case "CANCEL", "INSTALL", "REMOVE" -> "#" + quantity.getValue();
-            case "DIVIDEND", "PRICE", "BUY", "LIMIT" -> price.getValue();
+            case "CANCEL", "INSTALL", "REMOVE", "RETIRE" -> "#" + quantity.getValue();
+            case "CAPPED", "TARGET", "BUFFER" -> quantity.getValue();
+            case "FLOOR", "DIVIDEND", "PRICE", "BUY", "LIMIT" -> price.getValue();
             default -> "";
         };
     }
 
     private static Component message(String text) {
         return switch (text) {
+            case "Relocation terms" -> tr("moveRules");
+            case "No manager" -> tr("vacant");
+            case "Stale ballot" -> tr("stale");
+            case "Open ballot" -> tr("exists");
+            case "In use" -> tr("inUse");
+            case "At target" -> tr("atTarget");
+            case "Cash floor" -> tr("cashFloor");
+            case "Plan range" -> tr("range");
             case "Invalid number" -> tr("number");
             case "已停产" -> tr("message.0");
             case "生产中" -> tr("message.1");
@@ -329,4 +352,44 @@ public final class EconomyWindow {
             default -> Component.literal(text);
         };
     }
+
+    private void notice(Component message) {
+        status.clearAllScrollViewChildren();
+        wrap(status, message.getString(), "§e", column);
+    }
+
+    private void field(String title, String value) {
+        int left = Math.max(90, column / 3);
+        int right = column - left;
+        if (font.pixels(title) > left - 6 || font.pixels(value) > right) {
+            wrap(rows, title, "§b", column);
+            wrap(rows, value, "", column);
+            return;
+        }
+        var line = row(15);
+        var label = new Label().setValue(Component.literal("§b" + title));
+        label.layout(s -> s.width(left));
+        line.addChild(label);
+        if (value.matches("[-0-9. %/]+")) {
+            line.addChild(new UIElement().layout(s -> s.width(right - font.pixels(value))));
+        }
+        line.addChild(new Label().setValue(Component.literal(value)));
+        rows.addScrollViewChild(line);
+    }
+
+    private void wrap(ScrollerView target, String text, String color, int limit) {
+        for (String remaining = text; !remaining.isEmpty();) {
+            int end = 0;
+            while (end < remaining.length()) {
+                int next = remaining.offsetByCodePoints(end, 1);
+                if (end != 0 && font.pixels(remaining.substring(0, next)) > limit) break;
+                end = next;
+            }
+            var line = row(14);
+            line.addChild(new Label().setValue(Component.literal(color + remaining.substring(0, end))));
+            target.addScrollViewChild(line);
+            remaining = remaining.substring(end);
+        }
+    }
+
 }

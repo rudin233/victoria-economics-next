@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** Prototype-specific facts in the current M1 writer transaction. No shadow cash or stock quantities. */
-public interface PrototypeRepository {
+public interface PrototypeRepository extends Governance.Port {
     record Region(UUID founder, UUID invited, boolean joined, UUID treasury, UUID residents, long tick,
                   long income, long purchased, long spending) {}
     record Batch(UUID id, UUID company, long start, long due, int workers, long payroll,
@@ -25,11 +25,17 @@ public interface PrototypeRepository {
     void fill(Fill fill);
     List<Fill> fills(UUID firm);
     void position(Execution tx, UUID firm, Share position);
-    void approve(UUID firm, int round, UUID owner);
-    long votes(UUID firm, int round);
     record Plan(boolean running, long quote, long ceiling, boolean offering, String reason) {}
-    record Costs(long materials, long finished, long revenue, long cogs, long wages, long purchases) {
-        public long profit() { return revenue - cogs; }
+    record Costs(long materials, long finished, long revenue, long cogs, long wages, long purchases,
+                 long loss, long retired) {
+        public Costs(long materials, long finished, long revenue, long cogs, long wages, long purchases) {
+            this(materials, finished, revenue, cogs, wages, purchases, 0, 0);
+        }
+        Costs writeOff(long inputs, long payroll, long equipment) {
+            return new Costs(materials, finished, revenue, cogs, Math.addExact(wages, payroll), purchases,
+                    Math.addExact(loss, inputs + payroll + equipment), Math.addExact(retired, equipment));
+        }
+        public long profit() { return revenue - cogs - loss; }
         public long operatingCash() { return revenue - wages - purchases; }
     }
 
@@ -41,6 +47,7 @@ public interface PrototypeRepository {
         public final int number;
         public final String name;
         public final int district;
+        public ProductionPolicy policy = ProductionPolicy.DEFAULT;
         public long fuelCost;
         public boolean listed;
         public int round;
@@ -108,4 +115,30 @@ public interface PrototypeRepository {
     List<Shipment> cargo();
     void ship(Shipment shipment);
     void deliver(UUID id, long tick);
+
+    void observe(int company, long tick, Operations delta);
+    Operations operations(int company, long day);
+
+
+    record Demand(int district, long tick, Scenario.Tier tier, long need, long bought, long spent, long budget) {
+        public long unmet() { return need - bought; }
+        public String fulfillment() { return Operations.percent(bought, need); }
+    }
+    void consume(Demand result);
+    List<Demand> demand(long tick);
+
+
+    int nextMachine();
+    void retire(int machine, long tick, UUID executor);
+    void abort(UUID batch);
+
+
+    long arrival(int machine);
+    void move(int machine, int source, int destination, long tick, long due, UUID basis);
+    long sales(int district, String good, long since);
+    default boolean hasSlot(int firm) {
+        return machines().stream().filter(m -> m.company() == firm).count()
+                + cargo().stream().filter(x -> x.buyer() == firm && x.good().equals(Scenario.TOOL)).count() < Scenario.MACHINES;
+    }
+
 }

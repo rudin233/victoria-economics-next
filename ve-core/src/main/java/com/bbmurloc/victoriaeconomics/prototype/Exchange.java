@@ -24,15 +24,7 @@ public final class Exchange {
         UUID id = firm.actor;
         var book = store.book(id);
         switch (action) {
-            case LIST -> {
-                require(!firm.listed, "Already public");
-                firm.listed = true;
-                store.save(firm);
-            }
-            case APPROVE -> {
-                require(firm.plan.offering() && holding(id, owner).units() > 0, "No vote");
-                store.approve(id, firm.round, owner);
-            }
+            case LIST, APPROVE -> throw new IllegalArgumentException("Governance required");
             case GIVE -> {
                 require(!owner.equals(target) && quantity > 0 && quantity <= free(id, owner, book), "Check free shares");
                 transfer(tx, id, owner, target, quantity, null);

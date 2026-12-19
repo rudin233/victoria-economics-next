@@ -1,11 +1,6 @@
 package com.bbmurloc.victoriaeconomics.server;
 
-import com.bbmurloc.victoriaeconomics.accounting.Money;
 import com.bbmurloc.victoriaeconomics.prototype.Prototype;
-import com.bbmurloc.victoriaeconomics.prototype.Exchange;
-import com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository.*;
-import com.bbmurloc.victoriaeconomics.prototype.Scenario.Sector;
-import com.bbmurloc.victoriaeconomics.time.EconomicScheduler.Execution;
 import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
 import com.lowdragmc.lowdraglib2.gui.sync.SyncValue;
 import com.lowdragmc.lowdraglib2.gui.sync.rpc.RPCEvent;
@@ -22,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
 import static com.bbmurloc.victoriaeconomics.prototype.Prototype.coins;
+import static com.bbmurloc.victoriaeconomics.prototype.Scenario.*;
 
 /** One menu per connection. The only synchronized value travels server -> client. */
 public final class EconomyWindow {
@@ -39,6 +35,7 @@ public final class EconomyWindow {
     private int page;
     private String pending;
     private String data = "";
+    private String selection;
     private boolean busy;
     private final ModularUI ui;
     private final com.lowdragmc.lowdraglib2.gui.sync.rpc.RPCEmitter rpc;
@@ -103,7 +100,10 @@ public final class EconomyWindow {
             snapshot.addListener(value -> {
                 data = value;
                 var lines = data.split("\n");
-                if (lines.length > 1 && lines[1].startsWith("*|")) firm.setText(lines[1].split("#")[1].split(" ")[0]);
+                if (lines.length > 1 && lines[1].startsWith("*|")) {
+                    selection = lines[1].split("#")[1].split(" ")[0];
+                    firm.setText(selection);
+                }
                 busy = false;
                 render();
             });
@@ -139,7 +139,8 @@ public final class EconomyWindow {
         String[] lines = data.split("\n");
         if (!data.isEmpty()) {
             String[] result = lines[0].split("\\|", 3);
-            status.setValue(Component.empty().append(tr(result[1])).append(" ").append(message(result[2])));
+            if (result.length == 3)
+                status.setValue(Component.empty().append(tr(result[1])).append(" ").append(message(result[2])));
         }
         var heading = row(15);
         heading.addChild(new Label().setValue(Component.empty().append("§6").append(tr(PAGES[page]))));
@@ -149,6 +150,10 @@ public final class EconomyWindow {
             String[] cells = lines[i].split("\\|", 3);
             if (!cells[0].equals("*") && !cells[0].equals(PAGES[page])) continue;
             if (cells.length != 3) continue;
+            if (cells[1].startsWith("marker.")) {
+                rows.addScrollViewChild(new Label().setValue(tr(cells[1])));
+                continue;
+            }
             if (cells[1].equals("chart")) {
                 chart(cells[2]);
                 continue;
@@ -168,6 +173,10 @@ public final class EconomyWindow {
             if (index++ % 4 == 0) actions.addChild(bar = row(19));
             bar.addChild(button(name, 54, () -> {
                 if (busy) return;
+                if (!firm.getValue().equals(selection)) {
+                    status.setValue(tr("ready"));
+                    return;
+                }
                 pending = name;
                 confirmed = form(name);
                 status.setValue(Component.empty().append(tr("check")).append(" #" + firm.getValue() + " ")
@@ -196,17 +205,18 @@ public final class EconomyWindow {
         busy = true;
         var target = parts[0].equals("GIVE") ? server.getPlayerList().getPlayerByName(parts[4]) : null;
         UUID recipient = target == null || target instanceof FakePlayer ? null : target.getUUID();
-        int district = com.bbmurloc.victoriaeconomics.prototype.Scenario.district(sp.getBlockX(), sp.getBlockZ());
+        int district = district(sp.getBlockX(), sp.getBlockZ());
         var site = form.startsWith("INSTALL|") ? ProductionSites.latest(sp) : null;
-        app.runtime().submit(tx -> apply(app.prototype(), tx, player, form, site, district, recipient)).whenComplete((result, error) ->
+        app.runtime().submit(tx -> EconomyForm.apply(app.prototype(), tx, player, form, site, district, recipient)).whenComplete((result, error) ->
                 server.execute(() -> {
                     busy = false;
                     if (!current(sp)) return;
                     String response;
-                    if (error == null) response = "ok|\n" + result.result();
+                    if (error == null) response = EconomyForm.success(result.result());
                     else {
                         var cause = error instanceof java.util.concurrent.CompletionException ? error.getCause() : error;
-                        if (cause instanceof IllegalArgumentException || cause instanceof ArithmeticException)
+                        if (cause instanceof NumberFormatException) response = "denied|Invalid number";
+                        else if (cause instanceof IllegalArgumentException || cause instanceof ArithmeticException)
                             response = "denied|" + cause.getMessage();
                         else {
                             com.mojang.logging.LogUtils.getLogger().error("Economy menu", cause);
@@ -216,99 +226,6 @@ public final class EconomyWindow {
                     snapshot.setValue(UUID.randomUUID() + "|" + response);
                 }));
         return true;
-    }
-
-    private static String apply(Prototype game, Execution tx, UUID player, String form, com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository.Site site, int district, UUID recipient) {
-        String[] a = form.split("\\|", -1);
-        if (a.length != 6 || !a[1].matches("[0-9]{1,2}")) throw new IllegalArgumentException("Firm #");
-        int number = Integer.parseInt(a[1]);
-        UUID request = UUID.fromString(a[5]);
-        switch (a[0]) {
-            case "refresh" -> {}
-            case "LIST", "APPROVE", "BID", "ASK", "CANCEL", "GIVE" -> {
-                var command = Exchange.Command.valueOf(a[0]);
-                long units = switch (command) {
-                    case LIST, APPROVE -> 0;
-                    default -> Long.parseLong(a[3]);
-                };
-                long price = command == Exchange.Command.BID || command == Exchange.Command.ASK
-                        ? Money.parse(a[2]).minor() : 0;
-                game.exchange(tx, player, number, command, units, price, recipient, request);
-            }
-            case "ORDER" -> game.order(tx, player, number, Integer.parseInt(a[4]), Integer.parseInt(a[3]), Money.parse(a[2]).minor(), request);
-            case "FARM", "BAKERY", "MINE", "PIT", "MILL", "WORKS" -> number = game.found(tx, player, a[4], Sector.valueOf(a[0]),
-                    Integer.parseInt(a[3]), district, request);
-            case "KIT", "INSTALL", "REMOVE" -> game.equipment(tx, player, number,
-                    Prototype.Plant.valueOf(a[0]), Integer.parseInt(a[3]), site, request);
-            default -> {
-                var action = Prototype.Action.valueOf(a[0]);
-                long amount = switch (action) {
-                    case BUY, LIMIT, PRICE, DIVIDEND -> Money.parse(a[2]).minor();
-                    default -> 0;
-                };
-                game.act(tx, player, number, action, amount, request);
-            }
-        }
-        var m = game.market(tx, player);
-        var r = game.report(tx, player, number);
-        var f = r.firm();
-        var c = f.costs();
-        StringBuilder extra = new StringBuilder();
-        extra.append("\n*|district|").append(f.district).append(" · ").append(district);
-        extra.append("\nequity|wallet|").append(coins(m.wallet()))
-                .append("\nequity|cashHeld|").append(coins(game.walletHeld(tx, player)))
-                .append("\nfinance|stockValue|").append(coins(c.materials())).append(" / ").append(coins(c.finished()))
-                .append("\nfinance|fixed|").append(coins(game.machines().stream().filter(k -> k.company() == f.number)
-                        .mapToLong(Machine::cost).sum()))
-                .append("\nfinance|operations|").append(coins(c.operatingCash()))
-                .append("\nfinance|capital|").append(coins(r.shares().stream().mapToLong(Share::capital).sum()))
-                .append("\nfinance|totalPaid|").append(coins(r.shares().stream().mapToLong(Share::dividends).sum()))
-                .append("\ncompany|batch|").append(r.batch() == null ? "—" :
-                        r.batch().workers() + " · " + coins(r.batch().payroll()) + " → " + r.batch().due());
-        securities(game, r, extra);
-        for (var stats : game.indicators()) {
-            var local = stats.local();
-            var latest = game.history(local.district(), f.sector.good, 1);
-            extra.append("\noverview|zone").append(local.district()).append("|").append(stats.employed())
-                    .append(" / ").append(local.purchased()).append(" / ").append(coins(stats.savings()));
-            extra.append("\ngoods|zone").append(local.district()).append("|")
-                    .append(latest.isEmpty() ? "—" : coins(latest.getFirst().price()))
-                    .append(" · ").append(stats.ore()).append("/").append(stats.coal());
-        }
-        for (var cargo : game.cargo()) if (cargo.buyer() == number)
-            extra.append("\ngoods|cargo|").append(cargo.good()).append(" ×").append(cargo.quantity())
-                    .append(" → ").append(cargo.due());
-        for (var other : game.companies()) {
-            extra.append("\ngoods|").append(other.sector).append("|#").append(other.number).append(" R").append(other.district)
-                    .append(" ").append(game.available(other, other.sector.good)).append(" @").append(coins(other.plan().quote()));
-            extra.append("\noverview|").append(other.sector).append("|#").append(other.number).append(" ").append(other.name);
-        }
-        for (var sector : Sector.values()) {
-            long count = game.available(f, sector.good);
-            if (count > 0 || f.sector.needs(sector.good) || f.sector == sector)
-                extra.append("\ncompany|").append(sector.good).append("|").append(count);
-        }
-        for (var sale : game.history(f.district, f.sector.good, 10))
-            extra.append("\ngoods|trade|").append(sale.tick()).append(" · ").append(sale.quantity())
-                    .append(" @").append(coins(sale.price()));
-        for (var kit : game.machines()) if (kit.company() == number) {
-            extra.append("\ncompany|machine|#").append(kit.id()).append(" ").append(kit.health()).append("% ")
-                    .append(kit.site() == null ? "—" : kit.site().key());
-        }
-        return "*|" + f.sector + "|#" + number + " " + f.name + extra
-                + "\noverview|tick|" + m.tick() + "\noverview|wallet|" + coins(m.wallet())
-                + "\noverview|residents|" + coins(m.residents()) + "\noverview|jobs|" + m.employed()
-                + "\noverview|consumed|" + m.region().purchased()
-                + "\ncompany|plan|" + f.plan().reason() + "\ncompany|stock|" + r.wheat() + " / " + r.bread()
-                + "\ngoods|stock|" + r.wheat() + " / " + r.bread()
-                + "\ngoods|quote|" + coins(f.plan().quote()) + " / " + coins(f.plan().ceiling())
-                + "\nfinance|cash|" + coins(r.cash().available()) + " / " + coins(r.cash().reserved())
-                + "\nfinance|sales|" + coins(c.revenue()) + " / " + coins(c.cogs())
-                + "\nfinance|profit|" + coins(c.profit()) + " / " + coins(r.distributable())
-                + "\nfinance|wages|" + coins(c.wages()) + " / " + coins(c.purchases())
-                + "\nequity|units|" + r.mine().units() + " / " + r.shares().stream().mapToLong(s -> s.units()).sum()
-                + "\nequity|paid|" + coins(r.mine().capital()) + " / " + coins(r.mine().dividends())
-                + "\nequity|offer|" + (f.plan().offering() ? "10 × 10.00" : "—");
     }
 
     private void chart(String prices) {
@@ -326,50 +243,11 @@ public final class EconomyWindow {
         rows.addScrollViewChild(graph);
     }
 
-    private static void securities(Prototype game, Prototype.Report r, StringBuilder out) {
-        var firm = r.firm();
-        var me = r.mine().owner();
-        var fills = game.fills(firm);
-        var orders = game.book(firm);
-        long reserved = 0;
-        for (Order o : orders) if (!o.bid() && o.owner().equals(me)) reserved += o.remaining();
-        out.append("\nequity|listed|").append(firm.listed ? "✓" : "—")
-                .append("\nequity|votes|").append(firm.round).append(" / ").append(game.approvals(firm))
-                .append("\nequity|sellheld|").append(reserved)
-                .append("\nequity|last|").append(fills.isEmpty() ? "—" : coins(fills.getFirst().price()));
-        if (!fills.isEmpty()) {
-            out.append("\nequity|chart|");
-            for (Fill fill : fills.reversed()) out.append(fill.price()).append(",");
-        }
-        for (Order order : orders) {
-            out.append("\nequity|").append(order.bid() ? "BID" : "ASK").append("|")
-                    .append(order.owner().equals(me) ? "*" : "").append(order.id()).append(" ")
-                    .append(order.remaining()).append("@").append(coins(order.price()));
-        }
-        for (var fill : fills)
-            out.append("\nequity|trade|").append(fill.tick()).append(" · ").append(fill.units()).append("@")
-                    .append(coins(fill.price()));
-        for (var h : r.shares()) if (h.units() > 0)
-            out.append("\nequity|holder|").append(h.owner().equals(me) ? "*" : "")
-                    .append(h.owner().toString(), 0, 8).append(" ×").append(h.units());
-        for (var company : game.companies()) {
-            for (var h : game.register(company)) if (h.owner().equals(me)) {
-                var sales = game.fills(company);
-                String gain = h.units() == 0 ? "0.00" : sales.isEmpty() ? "—"
-                        : coins(Math.multiplyExact(h.units(), sales.getFirst().price()) - h.basis());
-                out.append("\nequity|position|#").append(company.number).append(" ×").append(h.units())
-                        .append(" / ").append(coins(h.basis()))
-                        .append("\nequity|gains|").append(coins(h.realized())).append(" / ").append(gain)
-                        .append("\nequity|income|").append(coins(h.dividends()));
-            }
-        }
-    }
-
     private String terms(String action) {
         return switch (action) {
-            case "KIT" -> Prototype.coins(com.bbmurloc.victoriaeconomics.prototype.Scenario.KIT_COST);
-            case "RAISE", "INVEST" -> "10 × 10.00";
-            case "FARM", "BAKERY", "MINE", "PIT", "MILL", "WORKS" -> reference.getValue() + " ×" + quantity.getValue() + " @10";
+            case "KIT" -> Prototype.coins(KIT_COST);
+            case "RAISE", "INVEST" -> NEW_UNITS + " × " + coins(ISSUE_PRICE);
+            case "FARM", "BAKERY", "MINE", "PIT", "MILL", "WORKS" -> reference.getValue() + " ×" + quantity.getValue() + " @" + coins(ISSUE_PRICE);
             case "ORDER" -> "#" + reference.getValue() + " ×" + quantity.getValue() + " @" + price.getValue();
             case "GIVE" -> reference.getValue() + " ×" + quantity.getValue();
             case "BID", "ASK" -> quantity.getValue() + " @" + price.getValue();
@@ -381,6 +259,7 @@ public final class EconomyWindow {
 
     private static Component message(String text) {
         return switch (text) {
+            case "Invalid number" -> tr("number");
             case "已停产" -> tr("message.0");
             case "生产中" -> tr("message.1");
             case "已完工" -> tr("message.2");

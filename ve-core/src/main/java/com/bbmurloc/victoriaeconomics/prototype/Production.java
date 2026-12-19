@@ -94,8 +94,16 @@ final class Production {
         }
         int free = (sites == null ? POPULATION : def.workers()) - employed(r.district());
         for (Company f : firms) {
-            if (store.active(f.actor).isPresent()) continue;
+            boolean suspended = store.active(f.actor).isPresent();
             var assets = machines.stream().filter(m -> m.company() == f.number).toList();
+            if (suspended) {
+                // A missing site must not keep an unfinished line at full health forever.
+                for (Machine m : assets) {
+                    int idle = Math.incrementExact(m.idle());
+                    store.save(new Machine(m.id(), f.number, m.site(), m.cost(), idle, health(m, idle), 0, m.working()));
+                }
+                continue;
+            }
             var ready = assets.stream().filter(m -> valid(m.site()) && m.credit() + m.health() >= 100).toList();
             int lines = f.number <= 2 ? 1 : ready.size();
             int used = 0;
@@ -107,7 +115,7 @@ final class Production {
             for (Machine m : assets) {
                 boolean working = ready.contains(m) && ready.indexOf(m) < used / f.sector.workers;
                 int idle = working || m.working() ? 0 : m.idle() + 1;
-                int health = idle <= GRACE ? m.health() : Math.max(HEALTH_FLOOR, m.health() - WEAR);
+                int health = health(m, idle);
                 int credit = valid(m.site()) ? Math.min(100, m.credit() + m.health() - (working ? 100 : 0)) : 0;
                 store.save(new Machine(m.id(), f.number, m.site(), m.cost(), idle, health, credit, working));
             }
@@ -292,5 +300,9 @@ final class Production {
         buyer.costs = new Costs(addExact(c.materials(), bread ? 0 : cost), addExact(c.finished(), bread ? cost : 0),
                 c.revenue(), c.cogs(), c.wages(), c.purchases());
         tx.recordIntent("p06/delivery/" + shipment.id(), buyer.actor.toString());
+    }
+
+    private static int health(Machine m, int idle) {
+        return idle <= GRACE ? m.health() : Math.max(HEALTH_FLOOR, m.health() - WEAR);
     }
 }

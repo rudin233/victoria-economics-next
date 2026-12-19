@@ -157,5 +157,12 @@
   "vep.message.62": "缺少小麦",
   "vep.message.63": "缺少煤炭",
   "vep.message.64": "缺少粗铁",
-  "vep.message.65": "缺少铁锭"
+  "vep.message.65": "缺少铁锭",
+  "vep.marker.FARM": "安装前放置干草捆",
+  "vep.marker.BAKERY": "安装前放置烟熏炉",
+  "vep.marker.MILL": "安装前放置高炉",
+  "vep.marker.PIT": "安装前放置营火",
+  "vep.marker.MINE": "安装前放置砂轮",
+  "vep.marker.WORKS": "安装前放置锻造台",
+  "vep.number": "请输入有效数字"
 }

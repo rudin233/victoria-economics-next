@@ -15,7 +15,8 @@
 | ADR-005 | [公共经济时间、边界屏障与恢复](0005-economic-time.md) | Accepted |
 | ADR-006 | [实用型玩家物品转换](0006-practical-item-conversion.md) | Accepted |
 | ADR-007 | [统一商品身份与直接交割边界](0007-unified-goods-identity.md) | Accepted（方向已批，协议待审） |
-| ADR-008 | [原型 0.1 的隔离与事务边界](0008-prototype-economic-loop.md) | 限本地原型，运行待验 |
+| ADR-008 | [原型 0.1 的隔离与事务边界](0008-prototype-economic-loop.md) | 负责人确认 0.1 实机通过 |
+| ADR-009 | [综合原型的隔离、安装与结算](0009-integrated-prototype.md) | 限本地试验，实机待验 |
 
 ## 模板（复制后编号）
 

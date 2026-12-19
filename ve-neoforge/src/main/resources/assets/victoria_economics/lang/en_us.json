@@ -157,5 +157,12 @@
   "vep.message.62": "Missing ve:wheat",
   "vep.message.63": "Missing ve:coal",
   "vep.message.64": "Missing ve:raw_iron",
-  "vep.message.65": "Missing ve:iron_ingot"
+  "vep.message.65": "Missing ve:iron_ingot",
+  "vep.marker.FARM": "Place a hay bale before fitting",
+  "vep.marker.BAKERY": "Place a smoker before fitting",
+  "vep.marker.MILL": "Place a blast furnace first",
+  "vep.marker.PIT": "Place a campfire before fitting",
+  "vep.marker.MINE": "Place a grindstone first",
+  "vep.marker.WORKS": "Place a smithing table first",
+  "vep.number": "Enter a valid number"
 }

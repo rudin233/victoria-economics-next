@@ -2,7 +2,7 @@ package com.bbmurloc.victoriaeconomics.prototype;
 
 import java.util.UUID;
 
-/** Adjustable isolated 0.1 assumptions. Money in hundredths, duration in public economic ticks.
+/** Adjustable isolated prototype assumptions. Money in hundredths, duration in public economic ticks.
  * Use a fresh test world when changing these inputs. */
 public final class Scenario {
     private Scenario() {}

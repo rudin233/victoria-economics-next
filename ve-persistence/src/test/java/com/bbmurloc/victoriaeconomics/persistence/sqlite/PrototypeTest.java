@@ -97,15 +97,19 @@ class PrototypeTest {
                 assertThat(funds.reconciled()).isTrue();
                 assertThat(inventory.reconciled()).isTrue();
                 assertThat(new SqliteAccounting(db).supply().total()).isEqualTo(integrated ? supply() : SUPPLY);
-                for (var sector : DEMO) {
-                    var r = game.report(tx, alice, sector);
+                for (var company : game.companies()) {
+                    var r = game.report(tx, alice, company.number);
+                    long fixed = game.machines().stream().filter(m -> m.company() == company.number)
+                            .mapToLong(m -> m.cost()).sum();
+                    long inbound = game.cargo().stream().filter(m -> m.buyer() == company.number)
+                            .mapToLong(m -> m.landed()).sum();
                     var c = r.firm().costs();
                     long capital = r.shares().stream().mapToLong(Share::capital).sum();
                     long dividends = r.shares().stream().mapToLong(Share::dividends).sum();
                     long wip = r.batch() == null ? 0 : r.batch().inputCost();
-                    assertThat(r.cash().total()).isEqualTo(capital + c.operatingCash() - dividends);
+                    assertThat(r.cash().total()).isEqualTo(capital + c.operatingCash() - dividends - fixed);
                     assertThat(r.cash().reserved()).isEqualTo(r.batch() == null ? 0 : r.batch().payroll());
-                    assertThat(r.cash().total() + c.materials() + c.finished() + wip)
+                    assertThat(r.cash().total() + c.materials() + c.finished() + wip + fixed + inbound)
                             .isEqualTo(capital + c.profit() - dividends);
                 }
                 return true;
@@ -623,6 +627,29 @@ class PrototypeTest {
                 });
                 if (day == 2) assertThat(bakery.bread()).isPositive();
             }
+        }
+    }
+
+    @Test void finiteAdmissionAndAdditionalLineCannotReuseTheSameLocation() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            w.init();
+            Site origin = new Site(1, 65, 0, FARM);
+            int firm = startLine(w, FARM, origin);
+            w.call(tx -> w.game.equipment(tx, bob, firm, KIT, 0, null, UUID.randomUUID()));
+            assertThatThrownBy(() -> w.call(tx -> w.game.equipment(tx, bob, firm, INSTALL, 2, origin, UUID.randomUUID())))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            Site other = new Site(2, 65, 0, FARM);
+            w.sites.add(other);
+            w.call(tx -> w.game.equipment(tx, bob, firm, INSTALL, 2, other, UUID.randomUUID()));
+            w.tick(PERIOD * 2);
+            Prototype.Report report = w.call(tx -> w.game.report(tx, bob, firm));
+            assertThat(report.wheat()).isEqualTo(2 * FARM.output);
+            assertThat(report.cash().reserved()).isEqualTo(2 * FARM.payroll);
+            for (int i = 2; i < PLAYERS; i++) w.call(tx -> w.game.login(tx, UUID.randomUUID()));
+            assertThatThrownBy(() -> w.call(tx -> w.game.login(tx, UUID.randomUUID())))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            w.reconcile();
         }
     }
 }

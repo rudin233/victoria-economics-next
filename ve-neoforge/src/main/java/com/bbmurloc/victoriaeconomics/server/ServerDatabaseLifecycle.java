@@ -45,6 +45,9 @@ public final class ServerDatabaseLifecycle {
         var path = event.getServer().getWorldPath(LevelResource.ROOT)
                 .resolve("victoria_economics").resolve("ve-economy.sqlite");
         prototype = "0.6".equals(System.getProperty("ve.prototype"));
+        if (!prototype && System.getProperty("ve.prototype") != null) {
+            throw new IllegalStateException("Unsupported prototype. Keep archived worlds with their matching JAR.");
+        }
         if (prototype && (!PrototypeCommands.allowsSession(event.getServer())
                 || !"ve-prototype-integrated".equals(path.toAbsolutePath().normalize().getParent().getParent().getFileName().toString())
                 || Boolean.getBoolean("ve.m1.items.acceptance")

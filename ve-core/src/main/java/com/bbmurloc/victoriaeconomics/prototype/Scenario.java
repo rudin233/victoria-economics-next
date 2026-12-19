@@ -17,9 +17,19 @@ public final class Scenario {
     public static final int ORE_DEPOSIT = 3600, COAL_DEPOSIT = 2400, FUEL = 5;
     public static final long INDUSTRIAL_LIMIT = 230;
     // Integrated experiment, isolated from archived worlds. Fixed equipment stock is finite.
+    public static final long BALLOT_PERIOD = com.bbmurloc.victoriaeconomics.time.EconomicCalendar.DEFAULT.dayLength();
     public static final int BOOK_LIMIT = 32, ORDER_LIMIT = 10000, CHART = 16;
     public static final int PLAYERS = 12, FIRMS = 24, MACHINES = 4, KIT_POOL = 32;
-    public static final int GRACE = 6, WEAR = 5, HEALTH_FLOOR = 20, STAFF = 400;
+    public static final int GRACE = 60, WEAR = 1, HEALTH_FLOOR = 0, STAFF = 400;
+    public record IdleCurve(int grace, int decline, int floor) {
+        public int health(int previous, int debt, boolean used) {
+            return used || debt <= grace ? previous : Math.max(floor, previous - decline);
+        }
+    }
+    public static final IdleCurve IDLE = new IdleCurve(GRACE, WEAR, HEALTH_FLOOR);
+    public static int idleDebt(int previous, boolean used) {
+        return used ? Math.max(0, previous - 1) : Math.incrementExact(previous);
+    }
     public static final long KIT_COST = 3000, CAPITAL_LIMIT = 100_000;
     public record District(int workers, int demand, long wealth, int wagePercent, int wheat, int ore, int coal) {}
     public static final java.util.List<District> REGIONS = java.util.List.of(
@@ -33,6 +43,26 @@ public final class Scenario {
     public static final java.util.List<Sector> DEMO = java.util.List.of(Sector.FARM, Sector.BAKERY);
     // Reserved system executor identities, never supplied by a player or bound to a personal actor.
     static final UUID SALES = new UUID(0, 101), PROCUREMENT = new UUID(0, 102), HOUSEHOLDS = new UUID(0, 103);
+
+    // Per round. One basic ration, heating fuel and occasional fittings for household use.
+    public enum Tier {
+        BASIC(Sector.BAKERY, 1, INCOME_PERCENT, WEALTH_PERCENT, 0),
+        COMFORT(Sector.PIT, 3, 12, 2, 2_000),
+        DURABLE(Sector.MILL, 8, 4, 1, 10_000);
+        public final Sector supplier;
+        private final int divisor, incomeRate, wealthRate, threshold;
+        Tier(Sector supplier, int divisor, int incomeRate, int wealthRate, int threshold) {
+            this.supplier = supplier;
+            this.divisor = divisor;
+            this.incomeRate = incomeRate;
+            this.wealthRate = wealthRate;
+            this.threshold = threshold;
+        }
+        public int need(District district) { return district.demand() / divisor; }
+        public long budget(long wages, long savings) {
+            return (wages * incomeRate + Math.max(0, savings - threshold) * wealthRate) / 100;
+        }
+    }
 
     public enum Sector {
         FARM("示范农场", "plain/plot-01", WHEAT, 60, 900, 0, 30, 300, 40),

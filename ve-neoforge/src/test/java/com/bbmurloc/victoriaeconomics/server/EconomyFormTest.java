@@ -47,6 +47,10 @@ class EconomyFormTest {
                             .doesNotContain("equity|chart|");
                     for (String row : result.lines().toList()) assertThat(row.split("\\|", -1)).hasSize(3);
                 }
+                String publicView = clock.submit(tx -> EconomyForm.apply(game, tx, founder,
+                        "refresh|3|0.40|1|River|" + UUID.randomUUID(), null, 2, null))
+                        .get(10, TimeUnit.SECONDS).result();
+                assertThat(publicView).contains("goods|FARM|").doesNotContain("finance|", "company|", "policy|", "equity|holder|");
                 assertThatThrownBy(() -> clock.submit(tx -> EconomyForm.apply(game, tx, founder,
                         "KIT|3|0.40|1|River|" + UUID.randomUUID(), null, 2, null)).get(10, TimeUnit.SECONDS))
                         .hasCauseInstanceOf(IllegalArgumentException.class);

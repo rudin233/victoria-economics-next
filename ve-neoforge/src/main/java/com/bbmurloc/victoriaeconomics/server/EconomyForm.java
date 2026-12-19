@@ -26,21 +26,31 @@ final class EconomyForm {
         UUID request = UUID.fromString(a[5]);
         switch (a[0]) {
             case "refresh" -> {}
-            case "LIST", "APPROVE", "BID", "ASK", "CANCEL", "GIVE" -> {
+            case "REJECT", "APPOINT", "DISMISS", "APPROVE" -> game.govern(tx, player, number,
+                    com.bbmurloc.victoriaeconomics.prototype.Governance.Motion.valueOf(a[0]),
+                    a[0].equals("APPROVE") || a[0].equals("REJECT") ? Long.parseLong(a[3]) : 0, recipient, request);
+            case "LIST", "BID", "ASK", "CANCEL", "GIVE" -> {
                 var command = Exchange.Command.valueOf(a[0]);
                 long units = switch (command) {
-                    case LIST, APPROVE -> 0;
+                    case LIST -> 0;
                     default -> Long.parseLong(a[3]);
                 };
                 long price = command == Exchange.Command.BID || command == Exchange.Command.ASK
                         ? Money.parse(a[2]).minor() : 0;
                 game.exchange(tx, player, number, command, units, price, recipient, request);
             }
+            case "FULL", "CAPPED", "TARGET", "BUFFER", "FLOOR" -> game.configure(tx, player, number,
+                    com.bbmurloc.victoriaeconomics.prototype.ProductionPolicy.Setting.valueOf(a[0]),
+                    switch (a[0]) {
+                        case "FULL" -> 0;
+                        case "FLOOR" -> Money.parse(a[2]).minor();
+                        default -> Long.parseLong(a[3]);
+                    }, request);
             case "ORDER" -> game.order(tx, player, number, Integer.parseInt(a[4]), Integer.parseInt(a[3]), Money.parse(a[2]).minor(), request);
             case "FARM", "BAKERY", "MINE", "PIT", "MILL", "WORKS" -> number = game.found(tx, player, a[4], Sector.valueOf(a[0]),
                     Integer.parseInt(a[3]), district, request);
             case "KIT" -> game.equipment(tx, player, number, Prototype.Plant.KIT, 0, null, request);
-            case "INSTALL", "REMOVE" -> game.equipment(tx, player, number,
+            case "INSTALL", "REMOVE", "RETIRE" -> game.equipment(tx, player, number,
                     Prototype.Plant.valueOf(a[0]), Integer.parseInt(a[3]), site, request);
             default -> {
                 var action = Prototype.Action.valueOf(a[0]);
@@ -64,6 +74,8 @@ final class EconomyForm {
         extra.append("\nequity|wallet|").append(coins(m.wallet()))
                 .append("\nequity|cashHeld|").append(coins(game.walletHeld(tx, player)))
                 .append("\nfinance|stockValue|").append(coins(c.materials())).append(" / ").append(coins(c.finished()))
+                .append("\nfinance|loss|").append(coins(c.loss()))
+                .append("\nfinance|retired|").append(coins(c.retired()))
                 .append("\nfinance|fixed|").append(coins(game.machines().stream().filter(k -> k.company() == f.number)
                         .mapToLong(Machine::cost).sum()))
                 .append("\nfinance|operations|").append(coins(c.operatingCash()))
@@ -71,6 +83,37 @@ final class EconomyForm {
                 .append("\nfinance|totalPaid|").append(coins(r.shares().stream().mapToLong(Share::dividends).sum()))
                 .append("\ncompany|batch|").append(r.batch() == null ? "—" :
                         r.batch().workers() + " · " + coins(r.batch().payroll()) + " → " + r.batch().due());
+        extra.append("\npolicy|plan|").append(f.plan().reason())
+                .append("\npolicy|").append(f.policy.mode()).append("|×").append(f.policy.lines())
+                .append("\npolicy|TARGET|").append(f.policy.target())
+                .append("\npolicy|BUFFER|").append(f.policy.reserve())
+                .append("\npolicy|FLOOR|").append(coins(f.policy.cash()))
+                .append("\npolicy|PRICE|").append(coins(f.plan().quote()))
+                .append("\npolicy|LIMIT|").append(coins(f.plan().ceiling()));
+        long day = com.bbmurloc.victoriaeconomics.prototype.Operations.day(m.tick());
+        statistics(extra, "allTime", game.operations(number, -1));
+        statistics(extra, "today", game.operations(number, day));
+        if (day > 0) statistics(extra, "previous", game.operations(number, day - 1));
+        var manager = game.manager(f);
+        boolean internal = player.equals(manager) || r.mine().units() > 0;
+        if (internal || f.listed) extra.append("\nboard|manager|").append(manager == null ? "—" :
+                (player.equals(manager) ? "* " : "") + manager);
+        extra.append("\nboard|authority|").append(player.equals(manager) ? "✓" : "—");
+        for (var motion : game.proposals(number)) {
+            long weight = game.weight(motion.id(), r.mine().owner());
+            if (!internal && !f.listed && weight == 0) continue;
+            extra.append("\nboard|").append(motion.motion()).append("|#").append(motion.id())
+                    .append("\nboard|").append(motion.state(m.tick())).append("|")
+                    .append(motion.yes()).append(" / ").append(motion.no()).append(" / ").append(motion.total());
+            if (motion.target() != null) extra.append("\nboard|nominee|").append(motion.target());
+            switch (motion.motion()) {
+                case DIVIDEND -> extra.append("\nboard|DIVIDEND|").append(coins(motion.value()));
+                case RAISE -> extra.append("\nboard|offer|").append(NEW_UNITS).append(" × ").append(coins(ISSUE_PRICE));
+                default -> {}
+            }
+            if (motion.state(m.tick()).equals("OPEN"))
+                extra.append("\nboard|ballot|").append(weight).append(" / ").append(motion.deadline());
+        }
         securities(game, r, extra);
         for (var stats : game.indicators()) {
             var local = stats.local();
@@ -80,6 +123,11 @@ final class EconomyForm {
             extra.append("\ngoods|zone").append(local.district()).append("|")
                     .append(latest.isEmpty() ? "—" : coins(latest.getFirst().price()))
                     .append(" · ").append(stats.ore()).append("/").append(stats.coal());
+        }
+        for (var demand : game.demand()) {
+            extra.append("\noverview|").append(demand.tier()).append("|R").append(demand.district())
+                    .append(" · ").append(demand.fulfillment()).append(" / ").append(demand.unmet())
+                    .append(" / ").append(coins(demand.spent()));
         }
         for (var cargo : game.cargo()) if (cargo.buyer() == number)
             extra.append("\ngoods|cargo|").append(cargo.good()).append(" ×").append(cargo.quantity())
@@ -98,23 +146,29 @@ final class EconomyForm {
             extra.append("\ngoods|trade|").append(sale.tick()).append(" · ").append(sale.quantity())
                     .append(" @").append(coins(sale.price()));
         for (var kit : game.machines()) if (kit.company() == number) {
-            extra.append("\ncompany|machine|#").append(kit.id()).append(" ").append(kit.health()).append("% ")
+            extra.append("\ncompany|machine|#").append(kit.id()).append(" ").append(kit.health()).append("% @").append(coins(kit.cost())).append(" ")
                     .append(kit.site() == null ? "—" : kit.site().key());
         }
-        return "*|" + f.sector + "|#" + number + " " + f.name
+        String result = "*|" + f.sector + "|#" + number + " " + f.name
                 + "\noverview|tick|" + m.tick() + "\noverview|wallet|" + coins(m.wallet())
                 + "\ncompany|plan|" + f.plan().reason()
                 + (number <= 2 ? "" : "\ncompany|marker." + f.sector + "|")
                 + "\ngoods|quote|" + coins(f.plan().quote()) + " / "
                 + (f.sector.input == 0 ? "—" : coins(f.plan().ceiling()))
-                + "\nfinance|cash|" + coins(r.cash().available()) + " / " + coins(r.cash().reserved())
-                + "\nfinance|sales|" + coins(c.revenue()) + " / " + coins(c.cogs())
-                + "\nfinance|profit|" + coins(c.profit()) + " / " + coins(r.distributable())
+                + "\nfinance|available|" + coins(r.cash().available())
+                + "\nfinance|reserved|" + coins(r.cash().reserved())
+                + "\nfinance|distributable|" + coins(r.distributable())
                 + "\nfinance|wages|" + coins(c.wages()) + " / " + coins(c.purchases())
                 + "\nequity|units|" + r.mine().units() + " / " + r.shares().stream().mapToLong(s -> s.units()).sum()
                 + "\nequity|paid|" + coins(r.mine().capital()) + " / " + coins(r.mine().dividends())
                 + "\nequity|offer|" + (f.plan().offering() ? NEW_UNITS + " × " + coins(ISSUE_PRICE) : "—")
                 + extra;
+        if (internal) return result;
+        // Public supply is a standing offer. Never transmit private sites, plans, cargo or unlisted accounts.
+        return result.lines().filter(line -> !line.startsWith("policy|") && !line.startsWith("company|")
+                && !line.startsWith("goods|cargo|") && !line.startsWith("goods|quote|")
+                && !line.startsWith("equity|holder|") && (f.listed || !line.startsWith("finance|")))
+                .collect(java.util.stream.Collectors.joining("\n"));
     }
 
     private static void securities(Prototype game, Prototype.Report r, StringBuilder out) {
@@ -125,7 +179,7 @@ final class EconomyForm {
         long reserved = 0;
         for (Order o : orders) if (!o.bid() && o.owner().equals(me)) reserved += o.remaining();
         out.append("\nequity|listed|").append(firm.listed ? "✓" : "—")
-                .append("\nequity|votes|").append(firm.round).append(" / ").append(game.approvals(firm))
+                .append("\nequity|votes|").append(firm.round)
                 .append("\nequity|sellheld|").append(reserved)
                 .append("\nequity|last|").append(fills.isEmpty() ? "—" : coins(fills.getFirst().price()));
         if (!fills.isEmpty()) {
@@ -154,6 +208,20 @@ final class EconomyForm {
                         .append("\nequity|income|").append(coins(h.dividends()));
             }
         }
+    }
+
+
+    private static void statistics(StringBuilder out, String key, com.bbmurloc.victoriaeconomics.prototype.Operations x) {
+        out.append("\nfinance|").append(key).append("|────────")
+                .append("\nfinance|made|").append(x.made())
+                .append("\nfinance|sold|").append(x.sold())
+                .append("\nfinance|stockChange|").append(x.change())
+                .append("\nfinance|utilization|").append(x.utilization())
+                .append("\nfinance|unitCost|").append(x.unitCost())
+                .append("\nfinance|margin|").append(x.unitMargin())
+                .append("\nfinance|revenue|").append(coins(x.revenue()))
+                .append("\nfinance|earnings|").append(coins(x.profit()))
+                .append("\nfinance|operations|").append(coins(x.cashFlow()));
     }
 
 }

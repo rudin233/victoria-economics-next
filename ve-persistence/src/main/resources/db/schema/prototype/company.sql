@@ -5,8 +5,11 @@ CREATE TABLE p01_company (
     actor TEXT NOT NULL UNIQUE REFERENCES m1_actor(id), asset TEXT NOT NULL UNIQUE,
     running INTEGER NOT NULL CHECK(running IN (0,1)), quote INTEGER NOT NULL CHECK(quote>0),
     ceiling INTEGER NOT NULL CHECK(ceiling>0), offering INTEGER NOT NULL CHECK(offering IN (0,1)),
+    mode TEXT NOT NULL, lines INTEGER NOT NULL, target INTEGER NOT NULL, buffer INTEGER NOT NULL,
+    cash_floor INTEGER NOT NULL, imports INTEGER NOT NULL,
     reason TEXT NOT NULL,
     materials INTEGER NOT NULL CHECK(materials>=0), finished INTEGER NOT NULL CHECK(finished>=0),
+    loss INTEGER NOT NULL, retired INTEGER NOT NULL,
     revenue INTEGER NOT NULL CHECK(revenue>=0), cogs INTEGER NOT NULL CHECK(cogs>=0),
     wages INTEGER NOT NULL CHECK(wages>=0), purchases INTEGER NOT NULL CHECK(purchases>=0)
 ) STRICT;

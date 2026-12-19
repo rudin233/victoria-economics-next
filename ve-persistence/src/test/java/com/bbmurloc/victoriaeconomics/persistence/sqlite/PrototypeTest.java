@@ -714,4 +714,26 @@ class PrototypeTest {
         }
     }
 
+
+    @Test void householdDemandIsBoundedByGoodsWealthAndIncome() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            w.init();
+            startLine(w, PIT, new Site(5, 65, 1, PIT));
+            w.tick(2 * PERIOD);
+            w.call(tx -> {
+                assertThat(w.game.demand()).hasSize(9);
+                var heat = w.game.demand().stream().filter(x -> x.district() == 0 && x.tier() == Tier.COMFORT)
+                        .findFirst().orElseThrow();
+                assertThat(heat.bought()).isEqualTo(3);
+                assertThat(heat.unmet()).isZero();
+                assertThat(w.game.market(tx, alice).residents()).isEqualTo(WEALTH + PIT.payroll - heat.spent());
+                assertThat(w.game.demand()).allSatisfy(x -> assertThat(x.spent()).isBetween(0L, x.budget()));
+                assertThat(Tier.DURABLE.budget(0, 9000)).isZero();
+                assertThat(Tier.BASIC.budget(0, 9000)).isPositive();
+                return true;
+            });
+        }
+    }
+
 }

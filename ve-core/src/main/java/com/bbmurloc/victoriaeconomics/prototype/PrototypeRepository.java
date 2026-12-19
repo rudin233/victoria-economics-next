@@ -113,4 +113,12 @@ public interface PrototypeRepository {
     void observe(int company, long tick, Operations delta);
     Operations operations(int company, long day);
 
+
+    record Demand(int district, long tick, Scenario.Tier tier, long need, long bought, long spent, long budget) {
+        public long unmet() { return need - bought; }
+        public String fulfillment() { return Operations.percent(bought, need); }
+    }
+    void consume(Demand result);
+    List<Demand> demand(long tick);
+
 }

@@ -99,6 +99,11 @@ final class EconomyForm {
                     .append(latest.isEmpty() ? "—" : coins(latest.getFirst().price()))
                     .append(" · ").append(stats.ore()).append("/").append(stats.coal());
         }
+        for (var demand : game.demand()) {
+            extra.append("\noverview|").append(demand.tier()).append("|R").append(demand.district())
+                    .append(" · ").append(demand.fulfillment()).append(" / ").append(demand.unmet())
+                    .append(" / ").append(coins(demand.spent()));
+        }
         for (var cargo : game.cargo()) if (cargo.buyer() == number)
             extra.append("\ngoods|cargo|").append(cargo.good()).append(" ×").append(cargo.quantity())
                     .append(" → ").append(cargo.due());

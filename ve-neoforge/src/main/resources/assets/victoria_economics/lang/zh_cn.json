@@ -87,7 +87,7 @@
   "vep.capital": "企业实缴",
   "vep.totalPaid": "累计派息",
   "vep.batch": "人数/工资/到期",
-  "vep.guide.overview": "各区 · 就业 / 消费量 / 存款",
+  "vep.guide.overview": "地区显示就业、面包销量、财富。上轮分层消费显示满足率、缺口及支出",
   "vep.guide.company": "设备号 · 产能比例 · 位置",
   "vep.guide.goods": "各区 · 本品末价 / 铁煤余量",
   "vep.guide.finance": "当前余额、累计收支及分日指标",
@@ -189,5 +189,8 @@
   "vep.FLOOR": "现金底线",
   "vep.atTarget": "成品达到库存目标",
   "vep.cashFloor": "需保留经营现金",
-  "vep.range": "检查计划参数范围"
+  "vep.range": "检查计划参数范围",
+  "vep.BASIC": "基础 · 面包",
+  "vep.COMFORT": "改善 · 取暖煤",
+  "vep.DURABLE": "高级 · 铁制配件"
 }

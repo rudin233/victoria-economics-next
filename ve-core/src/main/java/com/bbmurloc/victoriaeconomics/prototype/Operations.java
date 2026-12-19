@@ -13,7 +13,8 @@ public record Operations(long made, long sold, long cost, long revenue, long mar
     }
     public String unitCost() { return ratio(cost, made); }
     public String unitMargin() { return ratio(margin, sold); }
-    public String utilization() { return installed == 0 ? "—" : ratio(used * 10000, installed) + "%"; }
+    public String utilization() { return percent(used, installed); }
+    public static String percent(long count, long total) { return total == 0 ? "—" : ratio(count * 10000, total) + "%"; }
     public long profit() { return margin - loss; }
     static Operations production(long units, long cost, long pay) {
         return new Operations(units,0,cost,0,0,-pay,0,0,units,pay,0);

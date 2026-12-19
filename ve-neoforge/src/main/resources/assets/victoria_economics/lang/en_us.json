@@ -87,7 +87,7 @@
   "vep.capital": "Paid-in",
   "vep.totalPaid": "Total paid",
   "vep.batch": "Staff/pay/due",
-  "vep.guide.overview": "Zones · jobs / loaves / savings",
+  "vep.guide.overview": "Jobs, bread sold, savings. Last round by tier shows fill rate, shortage and spending",
   "vep.guide.company": "Kit · capacity · location",
   "vep.guide.goods": "Last sale · iron / coal left",
   "vep.guide.finance": "Balances, totals and daily results",
@@ -189,5 +189,8 @@
   "vep.FLOOR": "Floor",
   "vep.atTarget": "Stock target met",
   "vep.cashFloor": "Cash floor",
-  "vep.range": "Invalid plan"
+  "vep.range": "Invalid plan",
+  "vep.BASIC": "Basic · bread",
+  "vep.COMFORT": "Heat · coal",
+  "vep.DURABLE": "Fittings · iron"
 }

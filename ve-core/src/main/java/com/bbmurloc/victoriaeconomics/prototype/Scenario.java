@@ -34,6 +34,26 @@ public final class Scenario {
     // Reserved system executor identities, never supplied by a player or bound to a personal actor.
     static final UUID SALES = new UUID(0, 101), PROCUREMENT = new UUID(0, 102), HOUSEHOLDS = new UUID(0, 103);
 
+    // Per round. One basic ration, heating fuel and occasional fittings for household use.
+    public enum Tier {
+        BASIC(Sector.BAKERY, 1, INCOME_PERCENT, WEALTH_PERCENT, 0),
+        COMFORT(Sector.PIT, 3, 12, 2, 2_000),
+        DURABLE(Sector.MILL, 8, 4, 1, 10_000);
+        public final Sector supplier;
+        private final int divisor, incomeRate, wealthRate, threshold;
+        Tier(Sector supplier, int divisor, int incomeRate, int wealthRate, int threshold) {
+            this.supplier = supplier;
+            this.divisor = divisor;
+            this.incomeRate = incomeRate;
+            this.wealthRate = wealthRate;
+            this.threshold = threshold;
+        }
+        public int need(District district) { return district.demand() / divisor; }
+        public long budget(long wages, long savings) {
+            return (wages * incomeRate + Math.max(0, savings - threshold) * wealthRate) / 100;
+        }
+    }
+
     public enum Sector {
         FARM("示范农场", "plain/plot-01", WHEAT, 60, 900, 0, 30, 300, 40),
         BAKERY("面包厂", "plain/oven-01", BREAD, 40, 800, 30, 10, 100, 260),

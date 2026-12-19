@@ -450,4 +450,7 @@ public final class Prototype {
         }, number, setting, value);
     }
 
+
+    public List<Demand> demand() { return store.demand(region().tick()); }
+
 }

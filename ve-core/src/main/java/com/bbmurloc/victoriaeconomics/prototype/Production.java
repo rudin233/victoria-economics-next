@@ -78,20 +78,9 @@ final class Production {
             if (ready) wages += finish(tx, f, r.residents());
             else f.reason("Check site");
         }
-        long budget = (wages * INCOME_PERCENT + wealth * WEALTH_PERCENT) / 100;
-        long loaves = 0;
-        long spent = 0;
         var sellers = ProductionPolicy.offers(firms, tx.at().tick());
-        for (Company f : sellers) {
-            if (f.sector != BAKERY || !canTrade(f, r.residents(), HOUSEHOLDS)) continue;
-            long q = Math.min(def.demand() - loaves, Math.min(available(f.actor, BREAD), (budget - spent) / f.plan.quote()));
-            if (q > 0) {
-                UUID sale = sell(tx, f, r.residents(), HOUSEHOLDS, q);
-                stock.consume(tx, key(r.residents(), BREAD), q, sale);
-                loaves += q;
-                spent += q * f.plan.quote();
-            }
-        }
+        Demand bread = consume(tx, r, sellers, Tier.BASIC, wages, wealth);
+        long spent = bread.spent();
         int free = (sites == null ? POPULATION : def.workers()) - employed(r.district());
         for (Company f : firms) {
             boolean suspended = store.active(f.actor).isPresent();
@@ -128,8 +117,13 @@ final class Production {
                 store.save(new Machine(m.id(), f.number, m.site(), m.cost(), idle, health, credit, working));
             }
         }
+        // Essential food clears before industrial inputs. Optional purchases use only remaining goods and cash.
+        if (sites != null) {
+            for (var tier : Tier.values()) if (tier != Tier.BASIC)
+                spent += consume(tx, r, sellers, tier, wages, wealth).spent();
+        }
         firms.forEach(store::save);
-        return new Local(r.district(), r.residents(), wages, loaves, spent);
+        return new Local(r.district(), r.residents(), wages, bread.bought(), spent);
     }
 
     private boolean eligible(Company firm, UUID residents) {
@@ -334,4 +328,25 @@ final class Production {
     private static int health(Machine m, int idle) {
         return idle <= GRACE ? m.health() : Math.max(HEALTH_FLOOR, m.health() - WEAR);
     }
+
+    private Demand consume(Execution tx, Local r, java.util.List<Company> sellers, Tier tier, long wages, long wealth) {
+        long need = tier.need(REGIONS.get(r.district()));
+        long budget = Math.min(money.account(r.residents()).available(), tier.budget(wages, wealth));
+        long bought = 0, spent = 0;
+        for (Company seller : sellers) {
+            if (seller.sector != tier.supplier || !canTrade(seller, r.residents(), HOUSEHOLDS)) continue;
+            String good = seller.sector.good;
+            long q = Math.min(need - bought, Math.min(available(seller.actor, good), (budget - spent) / seller.plan.quote()));
+            if (q <= 0) continue;
+            UUID sale = sell(tx, seller, r.residents(), HOUSEHOLDS, q);
+            stock.consume(tx, key(r.residents(), good), q, sale);
+            bought += q;
+            spent += q * seller.plan.quote();
+            if (bought == need) break;
+        }
+        Demand result = new Demand(r.district(), tx.at().tick(), tier, need, bought, spent, budget);
+        if (sites != null) store.consume(result);
+        return result;
+    }
+
 }

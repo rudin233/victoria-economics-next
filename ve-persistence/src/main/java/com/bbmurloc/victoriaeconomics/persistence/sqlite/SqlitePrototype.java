@@ -248,4 +248,16 @@ public final class SqlitePrototype implements PrototypeRepository {
                 r.getLong(6),r.getLong(7),r.getLong(8),r.getLong(9),r.getLong(10),r.getLong(11)), company, day, day).getFirst();
     }
 
+
+    @Override public void consume(Demand x) {
+        db().update("INSERT INTO p12_demand VALUES (?,?,?,?,?,?,?)", x.tick(), x.district(), x.tier().name(),
+                x.need(), x.bought(), x.spent(), x.budget());
+    }
+
+    @Override public List<Demand> demand(long tick) {
+        return db().query("SELECT * FROM p12_demand WHERE tick=? ORDER BY district,tier",
+                r -> new Demand(r.getInt(2), tick, com.bbmurloc.victoriaeconomics.prototype.Scenario.Tier.valueOf(r.getString(3)),
+                        r.getLong(4), r.getLong(5), r.getLong(6), r.getLong(7)), tick);
+    }
+
 }

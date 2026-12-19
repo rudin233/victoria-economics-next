@@ -13,6 +13,8 @@ import com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository.Share;
 import com.bbmurloc.victoriaeconomics.prototype.Scenario.Sector;
 import com.bbmurloc.victoriaeconomics.time.*;
 import com.bbmurloc.victoriaeconomics.time.EconomicScheduler.Execution;
+import com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository.Site;
+import static com.bbmurloc.victoriaeconomics.prototype.Prototype.Plant.*;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
@@ -32,6 +34,7 @@ class PrototypeTest {
     @TempDir Path dir;
     private final UUID alice = UUID.randomUUID(), bob = UUID.randomUUID();
 
+    private boolean integrated;
     private final class World implements AutoCloseable {
         final SqliteDatabase db = SqliteDatabase.openPrototype(dir.resolve("world.sqlite"));
         final ActorService actors = new ActorService(new SqliteActors(db));
@@ -39,7 +42,9 @@ class PrototypeTest {
         final GoodsCatalog goods = GoodsCatalog.load(key -> true);
         final Inventory inventory = new Inventory(actors, goods, new SqliteInventory(db));
         final Settlement settlement = new Settlement(actors, funds, inventory, goods, new SqliteSettlement(db));
-        final Prototype game = new Prototype(new SqlitePrototype(db), actors, funds, inventory, settlement);
+        final java.util.Set<Site> sites = new java.util.HashSet<>();
+        final Prototype game = new Prototype(new SqlitePrototype(db), actors, funds, inventory, settlement,
+                integrated ? sites::contains : null);
         final EconomicScheduler scheduler = new EconomicScheduler(db, new SqliteEconomicTimeStore(db),
                 Map.of(Prototype.CYCLE, game.handler()));
         final EconomicRuntime clock = new EconomicRuntime(scheduler, db::dispatchEconomicPump,
@@ -85,7 +90,7 @@ class PrototypeTest {
             call(tx -> {
                 assertThat(funds.reconciled()).isTrue();
                 assertThat(inventory.reconciled()).isTrue();
-                assertThat(new SqliteAccounting(db).supply().total()).isEqualTo(SUPPLY);
+                assertThat(new SqliteAccounting(db).supply().total()).isEqualTo(integrated ? supply() : SUPPLY);
                 for (var sector : Sector.values()) {
                     var r = game.report(tx, alice, sector);
                     var c = r.firm().costs();
@@ -373,6 +378,47 @@ class PrototypeTest {
             assertThat(w.status().region().purchased()).isZero();
             assertThat(w.firm(BAKERY).bread()).isEqualTo(10);
             assertThat(w.firm(BAKERY).firm().costs().finished()).isEqualTo(2030);
+        }
+    }
+
+    @Test void ownershipPlacementInvalidationAndWearSurviveRestart() throws Exception {
+        integrated = true;
+        var site = new Site(4, 64, 5, FARM);
+        var id = UUID.randomUUID();
+        try (var w = new World()) {
+            w.init();
+            for (int i = 0; i < 2; i++) {
+                int firm = w.call(tx -> w.game.found(tx, bob, "B", FARM, 20, 0, id));
+                assertThat(firm).isEqualTo(3);
+                w.call(tx -> w.game.equipment(tx, bob, 3, KIT, 0, null, id));
+            }
+            assertThatThrownBy(() -> w.call(tx -> w.game.equipment(tx, alice, 3, KIT, 0, null, id)))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> w.call(tx -> w.game.equipment(tx, bob, 3, INSTALL, 1, site, UUID.randomUUID())))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            w.sites.add(site);
+            w.call(tx -> w.game.equipment(tx, bob, 3, INSTALL, 1, site, UUID.randomUUID()));
+            assertThatThrownBy(() -> w.call(tx -> w.game.equipment(tx, bob, 3, INSTALL, 1, site, UUID.randomUUID())))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            w.call(tx -> w.game.act(tx, bob, 3, START, 0, UUID.randomUUID()));
+            w.tick(PERIOD);
+        }
+        try (var w = new World()) {
+            w.tick(PERIOD);
+            Prototype.Report held = w.call(tx -> w.game.report(tx, bob, 3));
+            assertThat(held.wheat()).isZero();
+            assertThat(held.cash().reserved()).isEqualTo(FARM.payroll);
+            w.sites.add(site);
+            w.call(tx -> w.game.act(tx, bob, 3, STOP, 0, UUID.randomUUID()));
+            w.tick(PERIOD);
+            Prototype.Report done = w.call(tx -> w.game.report(tx, bob, 3));
+            assertThat(done.wheat()).isEqualTo(FARM.output);
+            assertThat(done.cash().total()).isEqualTo(20000 - KIT_COST - FARM.payroll);
+            w.call(tx -> w.game.equipment(tx, bob, 3, REMOVE, 1, null, UUID.randomUUID()));
+            w.tick((GRACE + 2) * PERIOD);
+            w.call(tx -> w.game.equipment(tx, bob, 3, INSTALL, 1, site, UUID.randomUUID()));
+            int health = w.call(tx -> w.game.machines().getFirst().health());
+            assertThat(health).isBetween(HEALTH_FLOOR, 99);
         }
     }
 }

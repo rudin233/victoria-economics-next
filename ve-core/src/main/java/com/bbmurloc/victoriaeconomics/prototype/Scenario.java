@@ -13,6 +13,12 @@ public final class Scenario {
     public static final int FOUNDER_UNITS = 20, NEW_UNITS = 10;
     public static final long ISSUE_PRICE = 1_000, MAX_QUOTE = 100_000;
     public static final String WHEAT = "ve:wheat", BREAD = "ve:bread";
+    // Integrated experiment, isolated from archived worlds. Fixed equipment stock is finite.
+    public static final int PLAYERS = 12, FIRMS = 24, MACHINES = 4, KIT_POOL = 32;
+    public static final int GRACE = 6, WEAR = 5, HEALTH_FLOOR = 20, STAFF = 400;
+    public static final long KIT_COST = 3000, CAPITAL_LIMIT = 100_000;
+    public static long supply() { return PLAYERS * PLAYER + WEALTH; }
+    public static final java.util.List<Sector> DEMO = java.util.List.of(Sector.FARM, Sector.BAKERY);
     // Reserved system executor identities, never supplied by a player or bound to a personal actor.
     static final UUID SALES = new UUID(0, 101), PROCUREMENT = new UUID(0, 102), HOUSEHOLDS = new UUID(0, 103);
 

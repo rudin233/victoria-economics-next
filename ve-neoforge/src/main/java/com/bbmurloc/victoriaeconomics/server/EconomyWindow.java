@@ -25,9 +25,11 @@ import static com.bbmurloc.victoriaeconomics.prototype.Prototype.coins;
 public final class EconomyWindow {
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("victoria_economics", "economy");
     private static final String[] PAGES = {"overview", "company", "goods", "finance", "equity"};
-    private static final String[] ACTIONS = {"", "START STOP", "PRICE LIMIT BUY", "DIVIDEND", "RAISE INVEST"};
+    private static final String[] ACTIONS = {"FARM BAKERY", "START STOP KIT INSTALL REMOVE", "PRICE LIMIT BUY", "DIVIDEND", "RAISE INVEST"};
     private final TextField firm = new TextField().setText("1");
     private final TextField price = new TextField().setText("0.40");
+    private final TextField quantity = new TextField().setText("20");
+    private final TextField reference = new TextField().setText("River");
     private final Label status = new Label().setValue(tr("ready"));
     private final ScrollerView rows = new ScrollerView();
     private final UIElement actions = new UIElement();
@@ -80,7 +82,11 @@ public final class EconomyWindow {
         rows.layout(s -> s.height(108).flexShrink(0));
         var fields = row(19);
         price.layout(s -> s.width(54).height(17));
-        fields.addChildren(new Label().setValue(tr("amount")), price);
+        quantity.layout(s -> s.width(34).height(17));
+        reference.layout(s -> s.width(67).height(17));
+        fields.addChildren(new Label().setValue(tr("amount")), price,
+                new Label().setValue(Component.literal(" × ")), quantity,
+                new Label().setValue(Component.literal(" # ")), reference);
         actions.layout(s -> s.height(39).flexShrink(0));
         right.addChildren(rows, fields, actions, status);
         snapshot.setAcceptSync(client);
@@ -92,13 +98,16 @@ public final class EconomyWindow {
                 new SyncValueHolder<>("accepted", Boolean.class, false), values ->
                 player instanceof ServerPlayer sp && values[0] instanceof String form && request(sp, form)));
         if (client) {
-            snapshot.addListener(value -> { data = value; busy = false; render(); });
+            snapshot.addListener(value -> { data = value;
+                var lines = data.split("\n");
+                if (lines.length > 1 && lines[1].startsWith("*|")) firm.setText(lines[1].split("#")[1].split(" ")[0]);
+                busy = false; render(); });
             render();
         }
     }
 
     private String form(String action) {
-        return action + "|" + firm.getValue() + "|" + price.getValue();
+        return action + "|" + firm.getValue() + "|" + price.getValue() + "|" + quantity.getValue() + "|" + reference.getValue();
     }
 
     private void submit(String action) {
@@ -133,12 +142,14 @@ public final class EconomyWindow {
         for (int i = 1; i < lines.length; i++) {
             String[] cells = lines[i].split("\\|", 3);
             if (!cells[0].equals("*") && !cells[0].equals(PAGES[page])) continue;
+            if (cells.length != 3) continue;
             var line = row(14);
             var label = new Label().setValue(Component.empty().append("§b").append(tr(cells[1])));
             label.layout(s -> s.width(85));
             line.addChildren(label, new Label().setValue(Component.literal(cells[2])));
             rows.addScrollViewChild(line);
         }
+        rows.addScrollViewChild(new Label().setValue(tr("hint." + PAGES[page])));
         int index = 0;
         UIElement bar = null;
         for (String name : ACTIONS[page].split(" ")) {
@@ -149,7 +160,7 @@ public final class EconomyWindow {
                 pending = name;
                 confirmed = form(name);
                 status.setValue(Component.empty().append(tr("check")).append(" #" + firm.getValue() + " ")
-                        .append(tr(name)).append(" " + price.getValue()));
+                        .append(tr(name)).append(" " + price.getValue() + " ×" + quantity.getValue() + " #" + reference.getValue()));
             }));
         }
     }
@@ -170,7 +181,8 @@ public final class EconomyWindow {
         UUID player = sp.getUUID();
         var server = sp.getServer();
         busy = true;
-        app.runtime().submit(tx -> apply(app.prototype(), tx, player, form)).whenComplete((result, error) ->
+        var site = form.startsWith("INSTALL|") ? ProductionSites.latest(sp) : null;
+        app.runtime().submit(tx -> apply(app.prototype(), tx, player, form, site)).whenComplete((result, error) ->
                 server.execute(() -> {
                     busy = false;
                     if (!current(sp)) return;
@@ -190,23 +202,39 @@ public final class EconomyWindow {
         return true;
     }
 
-    private static String apply(Prototype game, Execution tx, UUID player, String form) {
+    private static String apply(Prototype game, Execution tx, UUID player, String form, com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository.Site site) {
         String[] a = form.split("\\|", -1);
-        if (a.length != 4 || !a[1].matches("[12]")) throw new IllegalArgumentException("Firm #1–2");
-        Sector sector = Sector.values()[Integer.parseInt(a[1]) - 1];
-        if (!a[0].equals("refresh")) {
-            var action = Prototype.Action.valueOf(a[0]);
-            long amount = switch (action) {
-                case BUY, LIMIT, PRICE, DIVIDEND -> Money.parse(a[2]).minor();
-                default -> 0;
-            };
-            game.act(tx, player, sector, action, amount, UUID.fromString(a[3]));
+        if (a.length != 6 || !a[1].matches("[0-9]{1,2}")) throw new IllegalArgumentException("Firm #");
+        int number = Integer.parseInt(a[1]);
+        UUID request = UUID.fromString(a[5]);
+        switch (a[0]) {
+            case "refresh" -> {}
+            case "FARM", "BAKERY" -> number = game.found(tx, player, a[4], Sector.valueOf(a[0]),
+                    Integer.parseInt(a[3]), 0, request);
+            case "KIT", "INSTALL", "REMOVE" -> game.equipment(tx, player, number,
+                    Prototype.Plant.valueOf(a[0]), Integer.parseInt(a[3]), site, request);
+            default -> {
+                var action = Prototype.Action.valueOf(a[0]);
+                long amount = switch (action) {
+                    case BUY, LIMIT, PRICE, DIVIDEND -> Money.parse(a[2]).minor();
+                    default -> 0;
+                };
+                game.act(tx, player, number, action, amount, request);
+            }
         }
         var m = game.market(tx, player);
-        var r = game.report(tx, player, sector);
+        var r = game.report(tx, player, number);
         var f = r.firm();
         var c = f.costs();
-        return "*|" + sector + "|#" + a[1]
+        StringBuilder extra = new StringBuilder();
+        for (var other : game.companies()) {
+            extra.append("\noverview|").append(other.sector).append("|#").append(other.number).append(" ").append(other.name);
+        }
+        for (var kit : game.machines()) if (kit.company() == number) {
+            extra.append("\ncompany|machine|#").append(kit.id()).append(" ").append(kit.health()).append("% ")
+                    .append(kit.site() == null ? "—" : kit.site().key());
+        }
+        return "*|" + f.sector + "|#" + number + " " + f.name + extra
                 + "\noverview|tick|" + m.tick() + "\noverview|wallet|" + coins(m.wallet())
                 + "\noverview|residents|" + coins(m.residents()) + "\noverview|jobs|" + m.employed()
                 + "\noverview|consumed|" + m.region().purchased()

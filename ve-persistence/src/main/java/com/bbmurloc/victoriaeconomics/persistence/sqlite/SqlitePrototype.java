@@ -30,26 +30,26 @@ public final class SqlitePrototype implements PrototypeRepository {
                 r.joined() ? 1 : 0, r.treasury().toString(), r.residents().toString(), r.tick(), r.income(), r.purchased(), r.spending());
     }
 
-    @Override public Company company(Sector sector) {
-        return db().query("SELECT * FROM p01_company WHERE sector=?", r -> new Company(sector,
+    @Override public List<Company> companies() {
+        return db().query("SELECT * FROM p01_company ORDER BY number", r -> new Company(Sector.valueOf(r.getString("sector")),
                 UUID.fromString(r.getString("actor")), r.getString("asset"),
                 new Plan(r.getBoolean("running"), r.getLong("quote"), r.getLong("ceiling"),
                         r.getBoolean("offering"), r.getString("reason")),
                 new Costs(r.getLong("materials"), r.getLong("finished"), r.getLong("revenue"),
-                        r.getLong("cogs"), r.getLong("wages"), r.getLong("purchases"))),
-                sector.name()).getFirst();
+                        r.getLong("cogs"), r.getLong("wages"), r.getLong("purchases")), r.getInt("number"),
+                r.getString("name"), r.getInt("district")));
     }
 
     @Override public void save(Company f) {
         var p = f.plan();
         var c = f.costs();
         db().update("""
-                INSERT INTO p01_company VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(sector) DO UPDATE SET running=excluded.running,quote=excluded.quote,
+                INSERT INTO p01_company VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(number) DO UPDATE SET running=excluded.running,quote=excluded.quote,
                 ceiling=excluded.ceiling,offering=excluded.offering,reason=excluded.reason,
                 materials=excluded.materials,finished=excluded.finished,revenue=excluded.revenue,
                 cogs=excluded.cogs,wages=excluded.wages,purchases=excluded.purchases
-                """, f.sector.name(), f.actor.toString(), f.asset, p.running() ? 1 : 0, p.quote(),
+                """, f.sector.name(), f.number, f.name, f.district, f.actor.toString(), f.asset, p.running() ? 1 : 0, p.quote(),
                 p.ceiling(), p.offering() ? 1 : 0, p.reason(), c.materials(), c.finished(),
                 c.revenue(), c.cogs(), c.wages(), c.purchases());
     }
@@ -84,5 +84,22 @@ public final class SqlitePrototype implements PrototypeRepository {
     @Override public void distribute(UUID company, UUID owner, long amount) {
         if (db().update("UPDATE p01_share SET dividends=dividends+? WHERE company=? AND owner=?",
                 amount, company.toString(), owner.toString()) != 1) throw new IllegalStateException("Missing shareholding");
+    }
+
+    @Override public List<Machine> machines() {
+        return db().query("""
+                SELECT m.*,c.sector FROM p06_machine m JOIN p01_company c ON m.company=c.number ORDER BY m.id
+                """, r -> new Machine(r.getInt(1), r.getInt(2), r.getString(3) == null ? null :
+                Site.parse(r.getString(3), Sector.valueOf(r.getString("sector"))), r.getLong(4),
+                r.getInt(5), r.getInt(6), r.getInt(7), r.getBoolean(8)));
+    }
+
+    @Override public void save(Machine m) {
+        db().update("""
+                INSERT INTO p06_machine VALUES (?,?,?,?,?,?,?,?)
+                ON CONFLICT(id) DO UPDATE SET site=excluded.site,idle=excluded.idle,
+                health=excluded.health,credit=excluded.credit,working=excluded.working
+                """, m.id(), m.company(), m.site() == null ? null : m.site().key(), m.cost(),
+                m.idle(), m.health(), m.credit(), m.working() ? 1 : 0);
     }
 }

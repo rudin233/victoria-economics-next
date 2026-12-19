@@ -87,6 +87,7 @@ public final class Accounting {
         SCENARIO_GRANT(Kind.PUBLIC_INSTITUTION, Kind.PERSONAL),
         INITIAL_WEALTH(Kind.PUBLIC_INSTITUTION, Kind.POPULATION),
         SUBSCRIPTION(Kind.PERSONAL, Kind.ENTERPRISE),
+        EQUIPMENT(Kind.ENTERPRISE, Kind.PUBLIC_INSTITUTION),
         DIVIDEND(Kind.ENTERPRISE, Kind.PERSONAL);
 
         final Kind from, to;

@@ -22,7 +22,7 @@
   "vep.RAISE": "Issue",
   "vep.INVEST": "Subscribe",
   "vep.DIVIDEND": "Dividend",
-  "vep.FARM": "Pilot farm",
+  "vep.FARM": "Farm",
   "vep.BAKERY": "Bakery",
   "vep.tick": "Tick",
   "vep.wallet": "Wallet",
@@ -39,5 +39,14 @@
   "vep.units": "Held / Issued",
   "vep.paid": "Paid / Income",
   "vep.offer": "Subscription",
-  "vep.denied": "Rejected"
+  "vep.denied": "Rejected",
+  "vep.machine": "Kit / Health",
+  "vep.KIT": "Buy kit",
+  "vep.INSTALL": "Install",
+  "vep.REMOVE": "Remove",
+  "vep.hint.overview": "Found · × shares at 10, # name",
+  "vep.hint.company": "Kit 30 · × kit ID to fit or remove",
+  "vep.hint.goods": "Enter ask or maximum price",
+  "vep.hint.finance": "Enter amount per share",
+  "vep.hint.equity": "10 shares at 10 each"
 }

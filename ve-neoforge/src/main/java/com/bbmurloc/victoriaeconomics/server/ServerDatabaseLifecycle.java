@@ -44,14 +44,14 @@ public final class ServerDatabaseLifecycle {
         }
         var path = event.getServer().getWorldPath(LevelResource.ROOT)
                 .resolve("victoria_economics").resolve("ve-economy.sqlite");
-        prototype = "0.1".equals(System.getProperty("ve.prototype"));
+        prototype = "0.6".equals(System.getProperty("ve.prototype"));
         if (prototype && (!PrototypeCommands.allowsSession(event.getServer())
-                || !"ve-prototype-01".equals(path.toAbsolutePath().normalize().getParent().getParent().getFileName().toString())
+                || !"ve-prototype-integrated".equals(path.toAbsolutePath().normalize().getParent().getParent().getFileName().toString())
                 || Boolean.getBoolean("ve.m1.items.acceptance")
                 || System.getProperty("ve.m1.bootstrap.key") != null
                 || System.getProperty("ve.m1.bootstrap.publicSource") != null
                 || System.getProperty("ve.m1.bootstrap.minor") != null)) {
-            throw new IllegalStateException("Prototype 0.1 needs isolated ve-prototype-01 and no M1 overrides. "
+            throw new IllegalStateException("Prototype 0.6 needs isolated ve-prototype-integrated and no M1 overrides. "
                     + "Local offline tests require server-ip=127.0.0.1 or ::1 and white-list=true.");
         }
         database = prototype ? SqliteDatabase.openPrototype(path) : SqliteDatabase.open(path);
@@ -101,8 +101,8 @@ public final class ServerDatabaseLifecycle {
 
     @SubscribeEvent
     public static void registerDiagnostics(RegisterCommandsEvent event) {
-        M1Commands.register(event.getDispatcher());
-        if ("0.1".equals(System.getProperty("ve.prototype"))) PrototypeCommands.register(event.getDispatcher());
+        if (!"0.6".equals(System.getProperty("ve.prototype"))) M1Commands.register(event.getDispatcher());
+        if ("0.6".equals(System.getProperty("ve.prototype"))) PrototypeCommands.register(event.getDispatcher());
         PlayerItemCommands.register(event.getDispatcher());
         event.getDispatcher().register(Commands.literal("ve_time_status")
                 .requires(source -> source.hasPermission(2))
@@ -126,6 +126,7 @@ public final class ServerDatabaseLifecycle {
             database = null;
             clock = null;
             economy = null;
+            ProductionSites.clear();
             try (opened; running) {
                 // Resources close in reverse order: stop clock intake before closing the ledger.
             }

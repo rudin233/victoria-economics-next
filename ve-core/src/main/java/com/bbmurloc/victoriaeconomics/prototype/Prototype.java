@@ -30,12 +30,19 @@ public final class Prototype {
     private final ActorService actors;
     private final Accounting money;
     private final Production production;
+    private final boolean integrated;
 
     public Prototype(PrototypeRepository store, ActorService actors, Accounting money, Inventory stock, Settlement trades) {
+        this(store, actors, money, stock, trades, null);
+    }
+
+    public Prototype(PrototypeRepository store, ActorService actors, Accounting money, Inventory stock, Settlement trades,
+                     java.util.function.Predicate<Site> sites) {
+        this.integrated = sites != null;
         this.store = store;
         this.actors = actors;
         this.money = money;
-        this.production = new Production(store, actors, money, stock, trades);
+        this.production = new Production(store, actors, money, stock, trades, sites);
     }
 
     public Handler handler() {
@@ -50,12 +57,12 @@ public final class Prototype {
         require(operator, "仅限测试服管理员初始化");
         require(store.region().isEmpty(), "本世界已初始化，请使用 /vep status");
         UUID treasury = register(tx, Kind.PUBLIC_INSTITUTION, "treasury");
-        money.bootstrap(tx, new Accounting.Bootstrap("p01/once", "p01/treasury", SUPPLY));
+        money.bootstrap(tx, new Accounting.Bootstrap("p01/once", "p01/treasury", integrated ? supply() : SUPPLY));
         UUID residents = register(tx, Kind.POPULATION, "plain");
         grant(tx, residents, HOUSEHOLDS, Permission.TRADE_ACCEPT);
         money.post(tx, Posting.INITIAL_WEALTH, treasury, residents, WEALTH, UUID.randomUUID());
-        UUID founder = fundPlayer(tx, player, treasury);
-        for (var s : Sector.values()) {
+        UUID founder = integrated ? enroll(tx, player, treasury) : fundPlayer(tx, player, treasury);
+        for (var s : DEMO) {
             UUID firm = register(tx, Kind.ENTERPRISE, s.name());
             grant(tx, firm, player, Permission.MANAGE_PRODUCTION);
             grant(tx, firm, player, Permission.ISSUE_SHARES);
@@ -68,7 +75,7 @@ public final class Prototype {
         }
         store.save(new Region(player, null, false, treasury, residents, tx.at().tick(), 0, 0, 0));
         tx.register(new EconomicSchedule(CYCLE, 1, CYCLE, 1, "plain", tx.at(), new EconomicDuration(PERIOD), 1, 1));
-        tx.recordIntent("p01/init", "Scenario01/" + player + "/" + treasury + "/" + SUPPLY);
+        tx.recordIntent("p01/init", "Scenario01/" + player + "/" + treasury + "/" + (integrated ? supply() : SUPPLY));
         return "平原区已初始化。两企各投入 200.00，个人余 600.00。用 /vep farm start 启动农场。";
     }
 
@@ -111,6 +118,7 @@ public final class Prototype {
 
     public String join(Execution tx, UUID player) {
         var r = region();
+        if (integrated) return "Joined " + participant(tx, player);
         require(player.equals(r.invited()), "需要创始人邀请");
         return tx.once("p01/partner", () -> {
             fundPlayer(tx, player, r.treasury());
@@ -121,8 +129,27 @@ public final class Prototype {
         });
     }
 
+    private UUID enroll(Execution tx, UUID player, UUID treasury) {
+        return UUID.fromString(tx.once("p06/participant/" + player, () -> {
+            var id = fundPlayer(tx, player, treasury);
+            tx.recordIntent("p06/enroll/" + player, "Grant/" + id + "/" + PLAYER);
+            return id.toString();
+        }));
+    }
+
+    public boolean login(Execution tx, UUID player) {
+        if (!integrated || store.region().isEmpty()) return false;
+        participant(tx, player);
+        return true;
+    }
+
     private UUID participant(Execution tx, UUID player) {
         var r = region();
+        if (integrated) {
+            UUID owner = enroll(tx, player, r.treasury());
+            money.query(player, owner);
+            return owner;
+        }
         require(player.equals(r.founder()) || player.equals(r.invited()), "仅限本场景的参与者");
         UUID owner = personal(tx, player);
         // Invitation alone is not a claim on the public budget.
@@ -138,8 +165,12 @@ public final class Prototype {
     }
 
     public Report report(Execution tx, UUID player, Sector sector) {
+        return report(tx, player, sector.ordinal() + 1);
+    }
+
+    public Report report(Execution tx, UUID player, int number) {
         UUID owner = participant(tx, player);
-        Company firm = store.company(sector);
+        Company firm = store.company(number);
         var shares = store.shares(firm.actor);
         return new Report(firm, money.account(firm.actor), production.available(firm.actor, WHEAT),
                 production.available(firm.actor, BREAD), store.active(firm.actor).orElse(null), shares,
@@ -149,9 +180,13 @@ public final class Prototype {
 
     /** Same caller, operation and request replay the committed receipt. Changed terms are rejected. */
     public String act(Execution tx, UUID player, Sector sector, Action action, long value, UUID request) {
+        return act(tx, player, sector.ordinal() + 1, action, value, request);
+    }
+
+    public String act(Execution tx, UUID player, int number, Action action, long value, UUID request) {
         UUID owner = participant(tx, player);
         actors.requireActive(owner);
-        Company f = store.company(sector);
+        Company f = store.company(number);
         actors.requireActive(f.actor);
         if (action != Action.INVEST) {
             var permission = switch (action) {
@@ -164,9 +199,9 @@ public final class Prototype {
         return ActorService.playerRequest(player, request).apply(tx, "p01/" + action, () -> {
             String result = execute(tx, f, owner, action, value);
             store.save(f);
-            tx.recordIntent("p01/action/" + player + "/" + action + "/" + request, action + "/" + player + "/" + sector + "/" + value + "/" + request);
+            tx.recordIntent("p01/action/" + player + "/" + action + "/" + request, action + "/" + player + "/" + number + "/" + value + "/" + request);
             return f.sector.label + " · " + result;
-        }, sector, value);
+        }, number, value);
     }
 
     private String execute(Execution tx, Company f, UUID owner, Action action, long value) {
@@ -196,7 +231,7 @@ public final class Prototype {
             }
             case RAISE -> {
                 var shares = store.shares(f.actor);
-                require(shares.size() == 1 && shares.getFirst().owner().equals(owner) && !p.offering(), "本轮已发起或已完成");
+                require((integrated || shares.size() == 1 && shares.getFirst().owner().equals(owner)) && !p.offering(), "本轮已发起或已完成");
                 f.plan = new Plan(p.running(), p.quote(), p.ceiling(), true, p.reason());
                 return "定向增发 " + NEW_UNITS + " 股，每股 " + coins(ISSUE_PRICE) + "，仅限受邀者整笔认购";
             }
@@ -241,4 +276,62 @@ public final class Prototype {
     }
 
     public static String coins(long amount) { return BigDecimal.valueOf(amount, 2).toPlainString(); }
+
+    public List<Company> companies() { return store.companies(); }
+    public List<Machine> machines() { return store.machines(); }
+
+    public int found(Execution tx, UUID player, String name, Sector sector, int units, int district, UUID request) {
+        require(integrated && name.matches("[\\p{L}0-9_-]{1,14}") && units > 0
+                && units <= CAPITAL_LIMIT / ISSUE_PRICE && district == 0, "Name, region or units");
+        UUID owner = participant(tx, player);
+        return Integer.parseInt(ActorService.playerRequest(player, request).apply(tx, "p06/found", () -> {
+            var all = store.companies();
+            require(all.size() < FIRMS && all.stream().noneMatch(f -> f.name.equalsIgnoreCase(name)), "Name or capacity");
+            int number = all.size() + 1;
+            UUID actor = register(tx, Kind.ENTERPRISE, "firm/" + number);
+            grant(tx, actor, player, Permission.MANAGE_PRODUCTION);
+            grant(tx, actor, player, Permission.ISSUE_SHARES);
+            grant(tx, actor, player, Permission.DISTRIBUTE_PROFIT);
+            grant(tx, actor, SALES, Permission.TRADE_OFFER);
+            grant(tx, actor, PROCUREMENT, Permission.TRADE_ACCEPT);
+            store.save(new Company(sector, actor, "line/" + number,
+                    new Plan(false, sector.quote, FARM.quote, false, "Off"),
+                    new Costs(0, 0, 0, 0, 0, 0), number, name, district));
+            subscribe(tx, owner, actor, units);
+            tx.recordIntent("p06/found/" + actor, player + "/" + units + "/" + name);
+            return Integer.toString(number);
+        }, name, sector, units, district));
+    }
+
+    public enum Plant { KIT, INSTALL, REMOVE }
+
+    public String equipment(Execution tx, UUID player, int number, Plant op, int id, Site site, UUID request) {
+        require(integrated && number > 2, "Select your own firm");
+        participant(tx, player);
+        Company f = store.company(number);
+        actors.authorize(player, f.actor, Permission.MANAGE_PRODUCTION);
+        return ActorService.playerRequest(player, request).apply(tx, "p06/equipment", () -> {
+            var all = store.machines();
+            Machine next;
+            if (op == Plant.KIT) {
+                require(all.size() < KIT_POOL && all.stream().filter(m -> m.company() == number).count() < MACHINES,
+                        "No kits or slots left");
+                UUID basis = UUID.randomUUID();
+                money.post(tx, Posting.EQUIPMENT, f.actor, region().treasury(), KIT_COST, basis);
+                next = new Machine(all.size() + 1, number, null, KIT_COST, 0, 100, 0, false);
+            } else {
+                Machine m = all.stream().filter(x -> x.company() == number && x.id() == id).findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException("Not your kit"));
+                if (op == Plant.INSTALL) {
+                    require(site != null && site.type() == f.sector && production.valid(site)
+                            && all.stream().noneMatch(x -> site.equals(x.site())), "Check marker and space");
+                    require(m.site() == null, "Remove first");
+                } else require(m.site() != null && site == null, "Not installed");
+                next = new Machine(id, number, site, m.cost(), m.idle(), m.health(), m.credit(), m.working());
+            }
+            store.save(next);
+            tx.recordIntent("p06/plant/" + tx.sequence(), op + "/" + player + "/" + next);
+            return "#" + next.id();
+        }, number, op, id, String.valueOf(site));
+    }
 }

@@ -21,8 +21,12 @@ final class Production {
     private final Accounting money;
     private final Inventory stock;
     private final Settlement market;
+    private final java.util.function.Predicate<Site> sites;
 
-    Production(PrototypeRepository store, ActorService actors, Accounting money, Inventory stock, Settlement market) {
+    boolean valid(Site site) { return site != null && sites != null && sites.test(site); }
+
+    Production(PrototypeRepository store, ActorService actors, Accounting money, Inventory stock, Settlement market, java.util.function.Predicate<Site> sites) {
+        this.sites = sites;
         this.store = store;
         this.actors = actors;
         this.money = money;
@@ -40,8 +44,8 @@ final class Production {
 
     int employed() {
         int workers = 0;
-        for (var sector : Sector.values()) {
-            workers += store.active(store.company(sector).actor).map(Batch::workers).orElse(0);
+        for (var firm : store.companies()) {
+            workers += store.active(firm.actor).map(Batch::workers).orElse(0);
         }
         return workers;
     }
@@ -50,30 +54,57 @@ final class Production {
         Region r = store.region().orElseThrow();
         long now = tx.scheduledAt().tick();
         if (now <= r.tick()) throw new IllegalStateException("Repeated regional boundary");
-        Company farm = store.company(FARM);
-        Company bakery = store.company(BAKERY);
+        var firms = store.companies();
+        var machines = store.machines();
         long wealth = money.account(r.residents()).available();
-        long wages = finish(tx, farm, r.residents()) + finish(tx, bakery, r.residents());
+        long wages = 0;
+        for (Company f : firms) {
+            boolean ready = machines.stream().filter(m -> m.company() == f.number && m.working())
+                    .allMatch(m -> valid(m.site()));
+            if (ready) wages += finish(tx, f, r.residents());
+            else f.reason("Check site");
+        }
         long budget = (wages * INCOME_PERCENT + wealth * WEALTH_PERCENT) / 100;
         long loaves = 0;
-        if (canTrade(bakery, r.residents(), HOUSEHOLDS)) {
-            loaves = Math.min(DEMAND, Math.min(available(bakery.actor, BREAD), budget / bakery.plan.quote()));
-            if (loaves > 0) {
-                UUID sale = sell(tx, bakery, r.residents(), HOUSEHOLDS, loaves);
-                stock.consume(tx, key(r.residents(), BREAD), loaves, sale);
+        long spent = 0;
+        var sellers = firms.stream().sorted(java.util.Comparator.comparingLong(f -> f.plan.quote())).toList();
+        for (Company f : sellers) {
+            if (f.sector != BAKERY || !canTrade(f, r.residents(), HOUSEHOLDS)) continue;
+            long q = Math.min(DEMAND - loaves, Math.min(available(f.actor, BREAD), (budget - spent) / f.plan.quote()));
+            if (q > 0) {
+                UUID sale = sell(tx, f, r.residents(), HOUSEHOLDS, q);
+                stock.consume(tx, key(r.residents(), BREAD), q, sale);
+                loaves += q;
+                spent += q * f.plan.quote();
             }
         }
-        int free = POPULATION - employed();
-        free -= start(tx, farm, farm, r.residents(), free);
-        start(tx, bakery, farm, r.residents(), free);
-        store.save(farm);
-        store.save(bakery);
+        int free = (sites == null ? POPULATION : STAFF) - employed();
+        for (Company f : firms) {
+            if (store.active(f.actor).isPresent()) continue;
+            var assets = machines.stream().filter(m -> m.company() == f.number).toList();
+            var ready = assets.stream().filter(m -> valid(m.site()) && m.credit() + m.health() >= 100).toList();
+            int lines = f.number <= 2 ? 1 : ready.size();
+            int used = 0;
+            while (lines > 0 && used == 0) {
+                used = start(tx, f, sellers, r.residents(), free, lines--);
+            }
+            if (used == 0 && f.number > 2 && ready.isEmpty()) f.reason("No capacity");
+            free -= used;
+            for (Machine m : assets) {
+                boolean working = ready.contains(m) && ready.indexOf(m) < used / f.sector.workers;
+                int idle = working || m.working() ? 0 : m.idle() + 1;
+                int health = idle <= GRACE ? m.health() : Math.max(HEALTH_FLOOR, m.health() - WEAR);
+                int credit = valid(m.site()) ? Math.min(100, m.credit() + m.health() - (working ? 100 : 0)) : 0;
+                store.save(new Machine(m.id(), f.number, m.site(), m.cost(), idle, health, credit, working));
+            }
+        }
+        firms.forEach(store::save);
         store.save(new Region(r.founder(), r.invited(), r.joined(), r.treasury(), r.residents(), now,
-                wages, loaves, loaves * bakery.plan.quote()));
+                wages, loaves, spent));
     }
 
     private boolean eligible(Company firm, UUID residents) {
-        return firm.asset.equals(firm.sector.asset)
+        return (firm.number > 2 || firm.asset.equals(firm.sector.asset))
                 && actors.byId(firm.actor).status() == ActorService.Status.ACTIVE
                 && actors.byId(residents).status() == ActorService.Status.ACTIVE;
     }
@@ -96,34 +127,39 @@ final class Production {
         return b.payroll();
     }
 
-    private int start(Execution tx, Company firm, Company farm, UUID residents, int free) {
+    private int start(Execution tx, Company firm, java.util.List<Company> sellers, UUID residents, int free, int lines) {
         if (store.active(firm.actor).isPresent()) return 0;
         if (!firm.plan.running()) return waitFor(firm, "已停产");
         Sector s = firm.sector;
+        int workers = s.workers * lines, input = s.input * lines, output = s.output * lines;
+        long payroll = s.payroll * lines;
         if (!eligible(firm, residents)) return waitFor(firm, "主体或资产受限");
-        if (free < s.workers) return waitFor(firm, "劳动力不足");
+        if (free < workers) return waitFor(firm, "劳动力不足");
         // Exclusive asset and one unfinished batch per company. Only production can add its finished good.
-        if (stock.position(key(firm.actor, s.good)).total() > s.capacity - s.output) return waitFor(firm, "成品仓满");
+        if (stock.position(key(firm.actor, s.good)).total() > s.capacity - output) return waitFor(firm, "成品仓满");
         long funds = money.account(firm.actor).available();
-        if (funds < s.payroll) return waitFor(firm, "工资资金不足");
+        if (funds < payroll) return waitFor(firm, "工资资金不足");
         long material = 0;
         UUID id = UUID.randomUUID();
-        if (s.input > 0) {
-            long missing = s.input - available(firm.actor, WHEAT);
+        if (input > 0) {
+            long missing = input - available(firm.actor, WHEAT);
             if (missing > 0) {
-                String failure = purchase(tx, farm, firm, missing, firm.plan.ceiling(), s.payroll);
+                Company farm = sellers.stream().filter(candidate -> candidate.sector == FARM
+                        && available(candidate.actor, WHEAT) >= missing).findFirst().orElse(null);
+                if (farm == null) return waitFor(firm, "农场小麦不足");
+                String failure = purchase(tx, farm, firm, missing, firm.plan.ceiling(), payroll);
                 if (failure != null) return waitFor(firm, failure);
             }
-            material = allocate(firm.costs.materials(), stock.position(key(firm.actor, WHEAT)).total(), s.input);
-            stock.consume(tx, key(firm.actor, WHEAT), s.input, id);
+            material = allocate(firm.costs.materials(), stock.position(key(firm.actor, WHEAT)).total(), input);
+            stock.consume(tx, key(firm.actor, WHEAT), input, id);
         }
-        money.reservePayroll(tx, firm.actor, id, s.payroll);
+        money.reservePayroll(tx, firm.actor, id, payroll);
         var c = firm.costs;
         firm.costs = new Costs(c.materials() - material, c.finished(), c.revenue(), c.cogs(), c.wages(), c.purchases());
         long now = tx.at().tick();
-        store.start(new Batch(id, firm.actor, now, addExact(now, PERIOD), s.workers, s.payroll, s.input, material, s.output));
+        store.start(new Batch(id, firm.actor, now, addExact(now, PERIOD), workers, payroll, input, material, output));
         firm.reason("生产中");
-        return s.workers;
+        return workers;
     }
 
     private int waitFor(Company firm, String reason) {

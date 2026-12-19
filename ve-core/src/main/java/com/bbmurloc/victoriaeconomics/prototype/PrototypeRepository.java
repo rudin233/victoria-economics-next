@@ -24,10 +24,20 @@ public interface PrototypeRepository {
         public final Sector sector;
         public final UUID actor;
         public final String asset;
+        public final int number;
+        public final String name;
+        public final int district;
         Plan plan;
         Costs costs;
 
         public Company(Sector sector, UUID actor, String asset, Plan plan, Costs costs) {
+            this(sector, actor, asset, plan, costs, sector.ordinal() + 1, sector.label, 0);
+        }
+
+        public Company(Sector sector, UUID actor, String asset, Plan plan, Costs costs, int number, String name, int district) {
+            this.number = number;
+            this.name = name;
+            this.district = district;
             this.sector = sector;
             this.actor = actor;
             this.asset = asset;
@@ -45,7 +55,22 @@ public interface PrototypeRepository {
 
     Optional<Region> region();
     void save(Region region);
-    Company company(Sector sector);
+    record Site(int x, int y, int z, Sector type) {
+        public String key() { return x + ":" + y + ":" + z; }
+        public static Site parse(String key, Sector type) {
+            var p = key.split(":");
+            return new Site(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]), type);
+        }
+    }
+    record Machine(int id, int company, Site site, long cost, int idle, int health, int credit, boolean working) {}
+    List<Machine> machines();
+    void save(Machine machine);
+    List<Company> companies();
+    default Company company(int number) {
+        return companies().stream().filter(f -> f.number == number).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Unknown firm"));
+    }
+    default Company company(Sector sector) { return company(sector.ordinal() + 1); }
     void save(Company firm);
     Optional<Batch> active(UUID company);
     void start(Batch batch);

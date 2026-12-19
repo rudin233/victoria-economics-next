@@ -75,7 +75,7 @@ final class PrototypeCommands {
             UUID invited = target.getUUID();
             return submit(ctx, (p, tx, player) -> p.invite(tx, player, invited));
         })));
-        for (Sector sector : Sector.values()) {
+        for (Sector sector : DEMO) {
             var firm = Commands.literal(sector.name().toLowerCase(Locale.ROOT));
             firm.then(Commands.literal("show").executes(ctx -> submit(ctx,
                     (p, tx, player) -> show(p.report(tx, player, sector), tx.at().tick()))));

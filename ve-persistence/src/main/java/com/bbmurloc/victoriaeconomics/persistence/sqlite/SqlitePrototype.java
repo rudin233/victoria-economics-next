@@ -31,25 +31,28 @@ public final class SqlitePrototype implements PrototypeRepository {
     }
 
     @Override public List<Company> companies() {
-        return db().query("SELECT * FROM p01_company ORDER BY number", r -> new Company(Sector.valueOf(r.getString("sector")),
+        return db().query("SELECT * FROM p01_company ORDER BY number", r -> { var firm = new Company(Sector.valueOf(r.getString("sector")),
                 UUID.fromString(r.getString("actor")), r.getString("asset"),
                 new Plan(r.getBoolean("running"), r.getLong("quote"), r.getLong("ceiling"),
                         r.getBoolean("offering"), r.getString("reason")),
                 new Costs(r.getLong("materials"), r.getLong("finished"), r.getLong("revenue"),
                         r.getLong("cogs"), r.getLong("wages"), r.getLong("purchases")), r.getInt("number"),
-                r.getString("name"), r.getInt("district")));
+                r.getString("name"), r.getInt("district"));
+            firm.fuelCost = r.getLong("fuel_cost");
+            return firm;
+        });
     }
 
     @Override public void save(Company f) {
         var p = f.plan();
         var c = f.costs();
         db().update("""
-                INSERT INTO p01_company VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(number) DO UPDATE SET running=excluded.running,quote=excluded.quote,
+                INSERT INTO p01_company VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(number) DO UPDATE SET fuel_cost=excluded.fuel_cost,running=excluded.running,quote=excluded.quote,
                 ceiling=excluded.ceiling,offering=excluded.offering,reason=excluded.reason,
                 materials=excluded.materials,finished=excluded.finished,revenue=excluded.revenue,
                 cogs=excluded.cogs,wages=excluded.wages,purchases=excluded.purchases
-                """, f.sector.name(), f.number, f.name, f.district, f.actor.toString(), f.asset, p.running() ? 1 : 0, p.quote(),
+                """, f.sector.name(), f.number, f.name, f.district, f.fuelCost, f.actor.toString(), f.asset, p.running() ? 1 : 0, p.quote(),
                 p.ceiling(), p.offering() ? 1 : 0, p.reason(), c.materials(), c.finished(),
                 c.revenue(), c.cogs(), c.wages(), c.purchases());
     }
@@ -101,5 +104,28 @@ public final class SqlitePrototype implements PrototypeRepository {
                 health=excluded.health,credit=excluded.credit,working=excluded.working
                 """, m.id(), m.company(), m.site() == null ? null : m.site().key(), m.cost(),
                 m.idle(), m.health(), m.credit(), m.working() ? 1 : 0);
+    }
+
+    @Override public List<Sale> history(int district, String good, int limit) {
+        return db().query("""
+                SELECT s.at_tick,o.price/o.quantity,o.quantity FROM m1_settlement s
+                JOIN m1_trade_offer o ON o.id=s.offer JOIN p01_company f ON f.actor=o.seller
+                WHERE f.district=? AND o.good=? ORDER BY s.rowid DESC LIMIT ?
+                """, r -> new Sale(r.getLong(1), r.getLong(2), r.getLong(3)), district, good, limit);
+    }
+
+    @Override public long extracted(int district, Sector sector) {
+        return db().query("""
+                SELECT coalesce(sum(output_units),0) FROM p01_batch b JOIN p01_company f ON b.company=f.actor
+                WHERE f.district=? AND f.sector=?
+                """, r -> r.getLong(1), district, sector.name()).getFirst();
+    }
+
+    @Override public int grants() { return publicReceipts("SCENARIO_GRANT"); }
+    @Override public int publicKits() { return publicReceipts("EQUIPMENT"); }
+
+    private int publicReceipts(String kind) {
+        return db().query("SELECT count(*) FROM m1_money_entry WHERE kind=? AND total>previous_total",
+                r -> r.getInt(1), kind).getFirst();
     }
 }

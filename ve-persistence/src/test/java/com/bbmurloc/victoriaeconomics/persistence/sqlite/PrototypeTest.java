@@ -39,7 +39,7 @@ class PrototypeTest {
         final SqliteDatabase db = SqliteDatabase.openPrototype(dir.resolve("world.sqlite"));
         final ActorService actors = new ActorService(new SqliteActors(db));
         final Accounting funds = new Accounting(actors, new SqliteAccounting(db), true);
-        final GoodsCatalog goods = GoodsCatalog.load(key -> true);
+        final GoodsCatalog goods = integrated ? GoodsCatalog.prototype(key -> true) : GoodsCatalog.load(key -> true);
         final Inventory inventory = new Inventory(actors, goods, new SqliteInventory(db));
         final Settlement settlement = new Settlement(actors, funds, inventory, goods, new SqliteSettlement(db));
         final java.util.Set<Site> sites = new java.util.HashSet<>();
@@ -91,7 +91,7 @@ class PrototypeTest {
                 assertThat(funds.reconciled()).isTrue();
                 assertThat(inventory.reconciled()).isTrue();
                 assertThat(new SqliteAccounting(db).supply().total()).isEqualTo(integrated ? supply() : SUPPLY);
-                for (var sector : Sector.values()) {
+                for (var sector : DEMO) {
                     var r = game.report(tx, alice, sector);
                     var c = r.firm().costs();
                     long capital = r.shares().stream().mapToLong(Share::capital).sum();
@@ -419,6 +419,42 @@ class PrototypeTest {
             w.call(tx -> w.game.equipment(tx, bob, 3, INSTALL, 1, site, UUID.randomUUID()));
             int health = w.call(tx -> w.game.machines().getFirst().health());
             assertThat(health).isBetween(HEALTH_FLOOR, 99);
+        }
+    }
+
+    private int startLine(World w, Sector sector, Site site) throws Exception {
+        int number = w.call(tx -> w.game.found(tx, bob, sector.name() + site.x(), sector, 20, 0, UUID.randomUUID()));
+        w.sites.add(site);
+        String id = w.call(tx -> w.game.equipment(tx, bob, number, KIT, 0, null, UUID.randomUUID()));
+        w.call(tx -> w.game.equipment(tx, bob, number, INSTALL, Integer.parseInt(id.substring(1)), site, UUID.randomUUID()));
+        w.call(tx -> w.game.act(tx, bob, number, START, 0, UUID.randomUUID()));
+        return number;
+    }
+
+    @Test void twoInputChainRequiresRealGoodsAndCapitalConversionIsAtomic() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            w.init();
+            int mine = startLine(w, MINE, new Site(1, 70, 0, MINE));
+            startLine(w, MILL, new Site(2, 70, 0, MILL));
+            int works = startLine(w, WORKS, new Site(3, 70, 0, WORKS));
+            w.tick(PERIOD * 2);
+            long ore = w.call(tx -> w.game.available(w.game.companies().get(2), ORE));
+            assertThat(ore).isEqualTo(MINE.output);
+            startLine(w, PIT, new Site(4, 70, 0, PIT));
+            w.tick(4 * PERIOD);
+            UUID request = UUID.randomUUID();
+            assertThatThrownBy(() -> w.call(tx -> w.game.order(tx, bob, mine, works, 1, WORKS.quote - 1, request)))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            for (int i = 0; i < 2; i++) w.call(tx -> w.game.order(tx, bob, mine, works, 1, WORKS.quote, request));
+            w.call(tx -> {
+                assertThat(w.game.machines()).hasSize(5);
+                assertThat(w.game.history(0, TOOL, 10)).hasSize(1);
+                assertThat(w.game.available(w.game.companies().get(2), TOOL)).isZero();
+                assertThat(w.game.report(tx, bob, works).firm().costs().profit()).isEqualTo(500);
+                return true;
+            });
+            w.reconcile();
         }
     }
 }

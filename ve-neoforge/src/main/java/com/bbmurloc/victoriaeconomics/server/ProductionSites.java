@@ -48,6 +48,10 @@ public final class ProductionSites {
     }
 
     private static Sector type(net.minecraft.world.level.block.Block block) {
+        if (block == Blocks.GRINDSTONE) return Sector.MINE;
+        if (block == Blocks.CAMPFIRE) return Sector.PIT;
+        if (block == Blocks.BLAST_FURNACE) return Sector.MILL;
+        if (block == Blocks.SMITHING_TABLE) return Sector.WORKS;
         if (block == Blocks.HAY_BLOCK) return Sector.FARM;
         if (block == Blocks.SMOKER) return Sector.BAKERY;
         return null;

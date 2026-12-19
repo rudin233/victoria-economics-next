@@ -46,7 +46,19 @@
   "vep.REMOVE": "拆卸",
   "vep.hint.overview": "新建 · ×股数 #名称，每股10",
   "vep.hint.company": "设备30 · ×设备号安装或拆卸",
-  "vep.hint.goods": "输入单价或最高采购价",
+  "vep.hint.goods": "下单 · 限价 ×数量 #卖方编号",
   "vep.hint.finance": "按每股金额分配",
-  "vep.hint.equity": "每轮10股，每股10"
+  "vep.hint.equity": "每轮10股，每股10",
+  "vep.MINE": "铁矿场",
+  "vep.PIT": "煤场",
+  "vep.MILL": "冶炼厂",
+  "vep.WORKS": "机床厂",
+  "vep.ve:wheat": "小麦",
+  "vep.ve:bread": "面包",
+  "vep.ve:coal": "煤炭",
+  "vep.ve:raw_iron": "粗铁",
+  "vep.ve:iron_ingot": "铁锭",
+  "vep.ve:machine_tool": "通用机床",
+  "vep.trade": "成交刻 / 量价",
+  "vep.ORDER": "下单"
 }

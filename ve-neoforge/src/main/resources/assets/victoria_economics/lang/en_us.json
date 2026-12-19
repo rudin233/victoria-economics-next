@@ -46,7 +46,19 @@
   "vep.REMOVE": "Remove",
   "vep.hint.overview": "Found · × shares at 10, # name",
   "vep.hint.company": "Kit 30 · × kit ID to fit or remove",
-  "vep.hint.goods": "Enter ask or maximum price",
+  "vep.hint.goods": "Order · limit × units # seller",
   "vep.hint.finance": "Enter amount per share",
-  "vep.hint.equity": "10 shares at 10 each"
+  "vep.hint.equity": "10 shares at 10 each",
+  "vep.MINE": "Iron mine",
+  "vep.PIT": "Coal pit",
+  "vep.MILL": "Smelter",
+  "vep.WORKS": "Tools",
+  "vep.ve:wheat": "Wheat",
+  "vep.ve:bread": "Bread",
+  "vep.ve:coal": "Coal",
+  "vep.ve:raw_iron": "Raw iron",
+  "vep.ve:iron_ingot": "Iron ingot",
+  "vep.ve:machine_tool": "Machine tool",
+  "vep.trade": "Tick / fill",
+  "vep.ORDER": "Order"
 }

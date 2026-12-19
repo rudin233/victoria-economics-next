@@ -141,17 +141,42 @@ final class Production {
         if (funds < payroll) return waitFor(firm, "工资资金不足");
         long material = 0;
         UUID id = UUID.randomUUID();
+        if ((s == MINE || s == PIT) && store.extracted(firm.district, s) + output >
+                (s == MINE ? ORE_DEPOSIT : COAL_DEPOSIT)) return waitFor(firm, "Deposit exhausted");
         if (input > 0) {
-            long missing = input - available(firm.actor, WHEAT);
-            if (missing > 0) {
-                Company farm = sellers.stream().filter(candidate -> candidate.sector == FARM
-                        && available(candidate.actor, WHEAT) >= missing).findFirst().orElse(null);
-                if (farm == null) return waitFor(firm, "农场小麦不足");
-                String failure = purchase(tx, farm, firm, missing, firm.plan.ceiling(), payroll);
-                if (failure != null) return waitFor(firm, failure);
+            var inputs = new java.util.LinkedHashMap<String, Integer>();
+            inputs.put(s.material(), input);
+            if (s == MILL) inputs.put(COAL, FUEL * lines);
+            var orders = new java.util.LinkedHashMap<Company, Long>();
+            long required = payroll;
+            // Price and fund the whole recipe before committing any automatic purchases.
+            for (var part : inputs.entrySet()) {
+                String good = part.getKey();
+                long missing = part.getValue() - available(firm.actor, good);
+                if (missing <= 0) continue;
+                Company supplier = sellers.stream().filter(candidate -> candidate.sector.good.equals(good)
+                        && available(candidate.actor, good) >= missing && canTrade(candidate, firm.actor, PROCUREMENT))
+                        .findFirst().orElse(null);
+                if (supplier == null) return waitFor(firm, "Missing " + good);
+                if (supplier.plan.quote() > firm.plan.ceiling())
+                    return waitFor(firm, s == BAKERY ? "麦价高于采购上限" : "Above limit");
+                required = addExact(required, Math.multiplyExact(missing, supplier.plan.quote()));
+                orders.put(supplier, missing);
             }
-            material = allocate(firm.costs.materials(), stock.position(key(firm.actor, WHEAT)).total(), input);
-            stock.consume(tx, key(firm.actor, WHEAT), input, id);
+            if (funds < required) return waitFor(firm, "采购资金不足");
+            for (var order : orders.entrySet()) {
+                String failure = purchase(tx, order.getKey(), firm, order.getValue(), firm.plan.ceiling(), payroll);
+                if (failure != null) throw new IllegalStateException(failure);
+            }
+            long fuel = firm.fuelCost;
+            for (var part : inputs.entrySet()) {
+                String good = part.getKey();
+                long cost = allocate(COAL.equals(good) ? fuel : firm.costs.materials() - fuel,
+                        available(firm.actor, good), part.getValue());
+                if (COAL.equals(good)) firm.fuelCost -= cost;
+                material = addExact(material, cost);
+                stock.consume(tx, key(firm.actor, good), part.getValue(), id);
+            }
         }
         money.reservePayroll(tx, firm.actor, id, payroll);
         var c = firm.costs;
@@ -168,13 +193,14 @@ final class Production {
     }
 
     String purchase(Execution tx, Company farm, Company bakery, long quantity, long limit, long payroll) {
-        if (quantity <= 0 || quantity > FARM.capacity - stock.position(key(bakery.actor, WHEAT)).total()) return "原料仓容量不足";
+        if (quantity <= 0 || quantity > FARM.capacity - stock.position(key(bakery.actor, farm.sector.good)).total()) return "原料仓容量不足";
         if (!canTrade(farm, bakery.actor, PROCUREMENT)) return "交易权限受限";
         if (farm.plan.quote() > limit) return "麦价高于采购上限";
-        if (quantity > available(farm.actor, WHEAT)) return "农场小麦不足";
+        if (quantity > available(farm.actor, farm.sector.good)) return "农场小麦不足";
         long amount = Math.multiplyExact(quantity, farm.plan.quote());
         if (money.account(bakery.actor).available() < addExact(amount, payroll)) return "采购资金不足";
         sell(tx, farm, bakery.actor, PROCUREMENT, quantity);
+        if (farm.sector == PIT) bakery.fuelCost = addExact(bakery.fuelCost, amount);
         var c = bakery.costs;
         bakery.costs = new Costs(addExact(c.materials(), amount), c.finished(), c.revenue(), c.cogs(),
                 c.wages(), addExact(c.purchases(), amount));
@@ -195,6 +221,7 @@ final class Production {
         long amount = Math.multiplyExact(quantity, seller.plan.quote());
         String good = seller.sector.good;
         var c = seller.costs;
+        if (available(seller.actor, good) < quantity) throw new IllegalArgumentException("Insufficient stock");
         long cost = allocate(c.finished(), stock.position(key(seller.actor, good)).total(), quantity);
         var offer = market.offer(tx, SALES, seller.actor, buyer, good, quantity, new Money(amount), UUID.randomUUID());
         UUID settlement = market.accept(tx, agent, buyer, offer.id(), UUID.randomUUID());
@@ -206,5 +233,12 @@ final class Production {
     // Moving average. Any fractional minor unit stays with the unsold balance.
     private long allocate(long cost, long total, long quantity) {
         return Math.multiplyExact(cost, quantity) / total;
+    }
+
+    UUID capital(Execution tx, Company seller, Company buyer, long limit) {
+        if (seller.plan.quote() > limit) throw new IllegalArgumentException("Above limit");
+        UUID id = sell(tx, seller, buyer.actor, PROCUREMENT, 1);
+        stock.consume(tx, key(buyer.actor, TOOL), 1, id);
+        return id;
     }
 }

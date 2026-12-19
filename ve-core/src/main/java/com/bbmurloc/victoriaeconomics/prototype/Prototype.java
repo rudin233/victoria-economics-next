@@ -131,6 +131,7 @@ public final class Prototype {
 
     private UUID enroll(Execution tx, UUID player, UUID treasury) {
         return UUID.fromString(tx.once("p06/participant/" + player, () -> {
+            require(store.grants() < PLAYERS, "All initial grants claimed");
             var id = fundPlayer(tx, player, treasury);
             tx.recordIntent("p06/enroll/" + player, "Grant/" + id + "/" + PLAYER);
             return id.toString();
@@ -147,6 +148,7 @@ public final class Prototype {
         var r = region();
         if (integrated) {
             UUID owner = enroll(tx, player, r.treasury());
+            actors.requireActive(owner);
             money.query(player, owner);
             return owner;
         }
@@ -217,7 +219,7 @@ public final class Prototype {
             case PRICE, LIMIT -> {
                 require(value > 0 && value <= MAX_QUOTE, "单价范围 0.01～1000.00");
                 boolean price = action == Action.PRICE;
-                require(price || f.sector == BAKERY, "仅面包厂采购小麦");
+                require(price || f.sector.input > 0, "仅面包厂采购小麦");
                 f.plan = new Plan(p.running(), price ? value : p.quote(), price ? p.ceiling() : value, p.offering(), p.reason());
                 return (price ? "新报价 " : "小麦自动采购限价 ") + coins(value);
             }
@@ -295,7 +297,7 @@ public final class Prototype {
             grant(tx, actor, SALES, Permission.TRADE_OFFER);
             grant(tx, actor, PROCUREMENT, Permission.TRADE_ACCEPT);
             store.save(new Company(sector, actor, "line/" + number,
-                    new Plan(false, sector.quote, FARM.quote, false, "Off"),
+                    new Plan(false, sector.quote, sector == BAKERY ? FARM.quote : INDUSTRIAL_LIMIT, false, "Off"),
                     new Costs(0, 0, 0, 0, 0, 0), number, name, district));
             subscribe(tx, owner, actor, units);
             tx.recordIntent("p06/found/" + actor, player + "/" + units + "/" + name);
@@ -314,7 +316,7 @@ public final class Prototype {
             var all = store.machines();
             Machine next;
             if (op == Plant.KIT) {
-                require(all.size() < KIT_POOL && all.stream().filter(m -> m.company() == number).count() < MACHINES,
+                require(store.publicKits() < KIT_POOL && all.stream().filter(m -> m.company() == number).count() < MACHINES,
                         "No kits or slots left");
                 UUID basis = UUID.randomUUID();
                 money.post(tx, Posting.EQUIPMENT, f.actor, region().treasury(), KIT_COST, basis);
@@ -333,5 +335,33 @@ public final class Prototype {
             tx.recordIntent("p06/plant/" + tx.sequence(), op + "/" + player + "/" + next);
             return "#" + next.id();
         }, number, op, id, String.valueOf(site));
+    }
+
+    public long available(Company company, String good) { return production.available(company.actor, good); }
+    public List<Sale> history(int district, String good, int limit) { return store.history(district, good, limit); }
+
+    public String order(Execution tx, UUID player, int number, int supplier, int quantity, long limit, UUID request) {
+        participant(tx, player);
+        require(number != supplier && quantity > 0 && limit > 0 && limit <= MAX_QUOTE, "Order terms");
+        Company buyer = store.company(number);
+        Company seller = store.company(supplier);
+        actors.authorize(player, buyer.actor, Permission.MANAGE_PRODUCTION);
+        return ActorService.playerRequest(player, request).apply(tx, "p06/order", () -> {
+            if (seller.sector == WORKS) {
+                require(quantity == 1 && number > 2, "One machine per order");
+                var all = store.machines();
+                require(all.stream().filter(m -> m.company() == number).count() < MACHINES, "No machine slot");
+                UUID id = production.capital(tx, seller, buyer, limit);
+                store.save(new Machine(all.size() + 1, number, null, seller.plan.quote(), 0, 100, 0, false));
+                tx.recordIntent("p06/capital/" + id, buyer.actor + "/" + seller.actor);
+            } else {
+                require(buyer.sector.needs(seller.sector.good), "Wrong material");
+                String error = production.purchase(tx, seller, buyer, quantity, limit, 0);
+                require(error == null, error);
+            }
+            store.save(seller);
+            store.save(buyer);
+            return "Filled";
+        }, number, supplier, quantity, limit);
     }
 }

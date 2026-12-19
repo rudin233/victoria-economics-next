@@ -13,6 +13,9 @@ public final class Scenario {
     public static final int FOUNDER_UNITS = 20, NEW_UNITS = 10;
     public static final long ISSUE_PRICE = 1_000, MAX_QUOTE = 100_000;
     public static final String WHEAT = "ve:wheat", BREAD = "ve:bread";
+    public static final String ORE = "ve:raw_iron", COAL = "ve:coal", INGOT = "ve:iron_ingot", TOOL = "ve:machine_tool";
+    public static final int ORE_DEPOSIT = 3600, COAL_DEPOSIT = 2400, FUEL = 5;
+    public static final long INDUSTRIAL_LIMIT = 230;
     // Integrated experiment, isolated from archived worlds. Fixed equipment stock is finite.
     public static final int PLAYERS = 12, FIRMS = 24, MACHINES = 4, KIT_POOL = 32;
     public static final int GRACE = 6, WEAR = 5, HEALTH_FLOOR = 20, STAFF = 400;
@@ -24,7 +27,22 @@ public final class Scenario {
 
     public enum Sector {
         FARM("示范农场", "plain/plot-01", WHEAT, 60, 900, 0, 30, 300, 40),
-        BAKERY("面包厂", "plain/oven-01", BREAD, 40, 800, 30, 10, 100, 260);
+        BAKERY("面包厂", "plain/oven-01", BREAD, 40, 800, 30, 10, 100, 260),
+        MINE("铁矿场", "mine", ORE, 30, 600, 0, 20, 200, 40),
+        PIT("煤场", "pit", COAL, 20, 400, 0, 20, 200, 30),
+        MILL("冶炼厂", "mill", INGOT, 25, 500, 10, 10, 100, 130),
+        WORKS("机床厂", "works", TOOL, 30, 600, 10, 1, 10, 2400);
+
+        public String material() {
+            return switch (this) {
+                case BAKERY -> WHEAT;
+                case MILL -> ORE;
+                case WORKS -> INGOT;
+                default -> "";
+            };
+        }
+
+        public boolean needs(String id) { return material().equals(id) || this == MILL && COAL.equals(id); }
 
         public final String label, asset, good;
         public final int workers, input, output, capacity;

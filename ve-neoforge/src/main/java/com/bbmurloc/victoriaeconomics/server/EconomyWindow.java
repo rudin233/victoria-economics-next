@@ -25,7 +25,7 @@ import static com.bbmurloc.victoriaeconomics.prototype.Prototype.coins;
 public final class EconomyWindow {
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("victoria_economics", "economy");
     private static final String[] PAGES = {"overview", "company", "goods", "finance", "equity"};
-    private static final String[] ACTIONS = {"FARM BAKERY", "START STOP KIT INSTALL REMOVE", "PRICE LIMIT BUY", "DIVIDEND", "RAISE INVEST"};
+    private static final String[] ACTIONS = {"FARM BAKERY MINE PIT MILL WORKS", "START STOP KIT INSTALL REMOVE", "PRICE LIMIT BUY ORDER", "DIVIDEND", "RAISE INVEST"};
     private final TextField firm = new TextField().setText("1");
     private final TextField price = new TextField().setText("0.40");
     private final TextField quantity = new TextField().setText("20");
@@ -209,7 +209,8 @@ public final class EconomyWindow {
         UUID request = UUID.fromString(a[5]);
         switch (a[0]) {
             case "refresh" -> {}
-            case "FARM", "BAKERY" -> number = game.found(tx, player, a[4], Sector.valueOf(a[0]),
+            case "ORDER" -> game.order(tx, player, number, Integer.parseInt(a[4]), Integer.parseInt(a[3]), Money.parse(a[2]).minor(), request);
+            case "FARM", "BAKERY", "MINE", "PIT", "MILL", "WORKS" -> number = game.found(tx, player, a[4], Sector.valueOf(a[0]),
                     Integer.parseInt(a[3]), 0, request);
             case "KIT", "INSTALL", "REMOVE" -> game.equipment(tx, player, number,
                     Prototype.Plant.valueOf(a[0]), Integer.parseInt(a[3]), site, request);
@@ -228,8 +229,18 @@ public final class EconomyWindow {
         var c = f.costs();
         StringBuilder extra = new StringBuilder();
         for (var other : game.companies()) {
+            extra.append("\ngoods|").append(other.sector).append("|#").append(other.number)
+                    .append(" ").append(game.available(other, other.sector.good)).append(" @").append(coins(other.plan().quote()));
             extra.append("\noverview|").append(other.sector).append("|#").append(other.number).append(" ").append(other.name);
         }
+        for (var sector : Sector.values()) {
+            long count = game.available(f, sector.good);
+            if (count > 0 || f.sector.needs(sector.good) || f.sector == sector)
+                extra.append("\ncompany|").append(sector.good).append("|").append(count);
+        }
+        for (var sale : game.history(f.district, f.sector.good, 10))
+            extra.append("\ngoods|trade|").append(sale.tick()).append(" · ").append(sale.quantity())
+                    .append(" @").append(coins(sale.price()));
         for (var kit : game.machines()) if (kit.company() == number) {
             extra.append("\ncompany|machine|#").append(kit.id()).append(" ").append(kit.health()).append("% ")
                     .append(kit.site() == null ? "—" : kit.site().key());

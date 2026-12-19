@@ -40,14 +40,15 @@ final class M1Commands {
 
     static Ledger assemble(SqliteDatabase database, boolean prototype) {
         // Registry reads happen on the server thread and the completed catalog is immutable.
-        var goods = GoodsCatalog.load(key -> {
+        java.util.function.Predicate<String> supported = key -> {
             var id = ResourceLocation.parse(key);
             if (!BuiltInRegistries.ITEM.containsKey(id)) return false;
             var stack = BuiltInRegistries.ITEM.get(id).getDefaultInstance();
             return !stack.isEmpty() && stack.getMaxStackSize() > 1 && !stack.isDamageableItem()
                     && stack.getComponentsPatch().isEmpty() && !stack.has(DataComponents.CONTAINER)
                     && !stack.has(DataComponents.BUNDLE_CONTENTS) && !stack.has(DataComponents.CHARGED_PROJECTILES);
-        });
+        };
+        var goods = prototype ? GoodsCatalog.prototype(supported) : GoodsCatalog.load(supported);
         var actors = new ActorService(new SqliteActors(database));
         var account = new Accounting(actors, new SqliteAccounting(database), prototype);
         var stock = new Inventory(actors, goods, new SqliteInventory(database));

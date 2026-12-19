@@ -27,6 +27,7 @@ public interface PrototypeRepository {
         public final int number;
         public final String name;
         public final int district;
+        public long fuelCost;
         Plan plan;
         Costs costs;
 
@@ -63,6 +64,9 @@ public interface PrototypeRepository {
         }
     }
     record Machine(int id, int company, Site site, long cost, int idle, int health, int credit, boolean working) {}
+    record Sale(long tick, long price, long quantity) {}
+    List<Sale> history(int district, String good, int limit);
+    long extracted(int district, Sector sector);
     List<Machine> machines();
     void save(Machine machine);
     List<Company> companies();
@@ -78,4 +82,6 @@ public interface PrototypeRepository {
     List<Share> shares(UUID company);
     void issue(Execution tx, UUID company, Share share);
     void distribute(UUID company, UUID owner, long amount);
+    int grants();
+    int publicKits();
 }

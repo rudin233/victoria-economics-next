@@ -71,6 +71,10 @@ final class EconomyForm {
                 .append("\nfinance|totalPaid|").append(coins(r.shares().stream().mapToLong(Share::dividends).sum()))
                 .append("\ncompany|batch|").append(r.batch() == null ? "—" :
                         r.batch().workers() + " · " + coins(r.batch().payroll()) + " → " + r.batch().due());
+        long day = com.bbmurloc.victoriaeconomics.prototype.Operations.day(m.tick());
+        statistics(extra, "allTime", game.operations(number, -1));
+        statistics(extra, "today", game.operations(number, day));
+        if (day > 0) statistics(extra, "previous", game.operations(number, day - 1));
         securities(game, r, extra);
         for (var stats : game.indicators()) {
             var local = stats.local();
@@ -107,9 +111,9 @@ final class EconomyForm {
                 + (number <= 2 ? "" : "\ncompany|marker." + f.sector + "|")
                 + "\ngoods|quote|" + coins(f.plan().quote()) + " / "
                 + (f.sector.input == 0 ? "—" : coins(f.plan().ceiling()))
-                + "\nfinance|cash|" + coins(r.cash().available()) + " / " + coins(r.cash().reserved())
-                + "\nfinance|sales|" + coins(c.revenue()) + " / " + coins(c.cogs())
-                + "\nfinance|profit|" + coins(c.profit()) + " / " + coins(r.distributable())
+                + "\nfinance|available|" + coins(r.cash().available())
+                + "\nfinance|reserved|" + coins(r.cash().reserved())
+                + "\nfinance|distributable|" + coins(r.distributable())
                 + "\nfinance|wages|" + coins(c.wages()) + " / " + coins(c.purchases())
                 + "\nequity|units|" + r.mine().units() + " / " + r.shares().stream().mapToLong(s -> s.units()).sum()
                 + "\nequity|paid|" + coins(r.mine().capital()) + " / " + coins(r.mine().dividends())
@@ -154,6 +158,20 @@ final class EconomyForm {
                         .append("\nequity|income|").append(coins(h.dividends()));
             }
         }
+    }
+
+
+    private static void statistics(StringBuilder out, String key, com.bbmurloc.victoriaeconomics.prototype.Operations x) {
+        out.append("\nfinance|").append(key).append("|────────")
+                .append("\nfinance|made|").append(x.made())
+                .append("\nfinance|sold|").append(x.sold())
+                .append("\nfinance|stockChange|").append(x.change())
+                .append("\nfinance|utilization|").append(x.utilization())
+                .append("\nfinance|unitCost|").append(x.unitCost())
+                .append("\nfinance|margin|").append(x.unitMargin())
+                .append("\nfinance|revenue|").append(coins(x.revenue()))
+                .append("\nfinance|earnings|").append(coins(x.profit()))
+                .append("\nfinance|operations|").append(coins(x.cashFlow()));
     }
 
 }

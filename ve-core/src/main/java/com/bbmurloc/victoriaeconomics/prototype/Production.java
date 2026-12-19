@@ -112,6 +112,8 @@ final class Production {
             }
             if (used == 0 && f.number > 2 && ready.isEmpty()) f.reason("No capacity");
             free -= used;
+            store.observe(f.number, tx.at().tick(), Operations.capacity(used / f.sector.workers,
+                    f.number <= 2 ? 1 : assets.stream().filter(m -> m.site() != null).count()));
             for (Machine m : assets) {
                 boolean working = ready.contains(m) && ready.indexOf(m) < used / f.sector.workers;
                 int idle = working || m.working() ? 0 : m.idle() + 1;
@@ -143,6 +145,7 @@ final class Production {
         var c = firm.costs;
         firm.costs = new Costs(c.materials(), addExact(c.finished(), addExact(b.inputCost(), b.payroll())),
                 c.revenue(), c.cogs(), addExact(c.wages(), b.payroll()), c.purchases());
+        store.observe(firm.number, tx.at().tick(), Operations.production(b.output(), b.inputCost() + b.payroll(), b.payroll()));
         firm.reason("已完工");
         tx.recordIntent("p01/done/" + b.id(), "BatchCompleted/" + firm.actor + "/" + b.output());
         return b.payroll();
@@ -226,6 +229,7 @@ final class Production {
         long amount = Math.multiplyExact(quantity, farm.plan.quote());
         if (money.account(bakery.actor).available() < addExact(amount, payroll)) return "采购资金不足";
         sell(tx, farm, bakery.actor, PROCUREMENT, quantity);
+        store.observe(bakery.number, tx.at().tick(), Operations.expense(amount, 0));
         if (farm.sector == PIT) bakery.fuelCost = addExact(bakery.fuelCost, amount);
         var c = bakery.costs;
         bakery.costs = new Costs(addExact(c.materials(), amount), c.finished(), c.revenue(), c.cogs(),
@@ -253,6 +257,7 @@ final class Production {
         UUID settlement = market.accept(tx, agent, buyer, offer.id(), UUID.randomUUID());
         seller.costs = new Costs(c.materials(), c.finished() - cost, addExact(c.revenue(), amount),
                 addExact(c.cogs(), cost), c.wages(), c.purchases());
+        store.observe(seller.number, tx.at().tick(), Operations.sale(quantity, amount, cost));
         return settlement;
     }
 
@@ -284,6 +289,7 @@ final class Production {
         UUID id = sell(tx, seller, buyer.actor, PROCUREMENT, units);
         money.post(tx, Accounting.Posting.FREIGHT, buyer.actor, treasury, fee, id);
         stock.reserve(tx, target, Inventory.Purpose.TRADE, id, units);
+        store.observe(buyer.number, tx.at().tick(), Operations.expense(landed, 0));
         store.ship(new Shipment(id, buyer.number, good, units, landed, addExact(tx.at().tick(), PERIOD * hops)));
         var c = buyer.costs;
         buyer.costs = new Costs(c.materials(), c.finished(), c.revenue(), c.cogs(), c.wages(), addExact(c.purchases(), landed));
@@ -296,6 +302,7 @@ final class Production {
         var c = buyer.costs;
         long cost = shipment.landed();
         boolean bread = shipment.good().equals(BREAD);
+        store.observe(buyer.number, tx.at().tick(), Operations.expense(0, bread ? shipment.quantity() : 0));
         if (shipment.good().equals(COAL)) buyer.fuelCost = addExact(buyer.fuelCost, cost);
         buyer.costs = new Costs(addExact(c.materials(), bread ? 0 : cost), addExact(c.finished(), bread ? cost : 0),
                 c.revenue(), c.cogs(), c.wages(), c.purchases());

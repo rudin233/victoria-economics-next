@@ -652,4 +652,24 @@ class PrototypeTest {
             w.reconcile();
         }
     }
+
+    @Test void statisticsUseCommittedPeriodsAndRealSales() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            w.init();
+            w.act(FARM, START, 0);
+            w.act(BAKERY, START, 0);
+            w.tick(2 * PERIOD);
+            w.call(tx -> {
+                var x = w.game.operations(1, 0);
+                assertThat(x.unitCost()).isEqualTo("0.30");
+                assertThat(x.unitMargin()).isEqualTo("0.10");
+                assertThat(x.utilization()).isEqualTo("100.00%");
+                assertThat(x.change()).isEqualTo(w.game.report(tx, alice, 1).wheat());
+                assertThat(w.game.operations(1, 1).unitMargin()).isEqualTo("—");
+                return true;
+            });
+        }
+    }
+
 }

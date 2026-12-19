@@ -15,3 +15,9 @@
 - 本地 clean build --no-build-cache 全部 31 个任务执行。128 项 JVM、2 项 Python 通过。检查 JAR 完整性、三份内嵌依赖、166 对翻译键和客户端类型隔离。安装到 modpack/run/prototype-integrated-{client,server}，复核绑定、身份文件、双端依赖和同包 SHA-256 `64e6dc19e97ce0dc693e01aeeca52aeff48096c2c7eea2dca5cf3c219fcd3278`。未复制旧世界、数据库或 EULA。
 - 待人工验证 [启动、GUI Scale、联机授权、设备与 YAWP、重启](../testing/Prototype-Integrated.md)。库存压力、低流动性、失效设备上的用工冻结和原版标志替换为已知风险。未启动任何游戏进程。
 - 恢复入口为本文件、git status -sb、git log 和 #5 最新检查。下一步按指南手动开服，记录实测反馈。
+
+
+## 第二轮
+负责人初步试玩 0.6 可正常游玩，按钮及整体布局基本可接受，右上和右侧信息难读。未确认全部专项通过。#5 末次双端 CI 50460038560 成功，保留历史合并 cdaa157。现用 prototype/integrated-0.12。
+
+- 0.7 完成屏幕与字体自适应、独立库隔离、经营日统计。PrototypeTest 和 EconomyFormTest 通过。视觉待实测，下一步为计划及同价竞争。

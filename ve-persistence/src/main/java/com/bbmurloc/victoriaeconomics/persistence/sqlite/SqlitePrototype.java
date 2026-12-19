@@ -1,5 +1,6 @@
 package com.bbmurloc.victoriaeconomics.persistence.sqlite;
 
+import com.bbmurloc.victoriaeconomics.prototype.Operations;
 import com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository;
 import com.bbmurloc.victoriaeconomics.prototype.Scenario.Sector;
 import com.bbmurloc.victoriaeconomics.time.EconomicScheduler.Execution;
@@ -212,4 +213,33 @@ public final class SqlitePrototype implements PrototypeRepository {
                 ON v.company=s.company AND v.owner=s.owner WHERE v.company=? AND v.round=?
                 """, r -> r.getLong(1), firm.toString(), round).getFirst();
     }
+
+    @Override public void observe(int company, long tick, Operations x) {
+        db().update("""
+                INSERT INTO p12_operations VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(company,day) DO UPDATE SET
+                made=made+excluded.made,
+                sold=sold+excluded.sold,
+                cost=cost+excluded.cost,
+                revenue=revenue+excluded.revenue,
+                margin=margin+excluded.margin,
+                flow=flow+excluded.flow,
+                used=used+excluded.used,
+                installed=installed+excluded.installed,
+                change=change+excluded.change,
+                wages=wages+excluded.wages,
+                loss=loss+excluded.loss
+                """, company, Operations.day(tick), x.made(), x.sold(), x.cost(), x.revenue(), x.margin(),
+                x.cashFlow(), x.used(), x.installed(), x.change(), x.wages(), x.loss());
+    }
+
+    @Override public Operations operations(int company, long day) {
+        return db().query("""
+                SELECT sum(made),sum(sold),sum(cost),sum(revenue),sum(margin),sum(flow),
+                       sum(used),sum(installed),sum(change),sum(wages),sum(loss)
+                FROM p12_operations WHERE company=? AND (?=-1 OR day=?)
+                """, r -> new Operations(r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4),r.getLong(5),
+                r.getLong(6),r.getLong(7),r.getLong(8),r.getLong(9),r.getLong(10),r.getLong(11)), company, day, day).getFirst();
+    }
+
 }

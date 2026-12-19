@@ -45,7 +45,7 @@ final class PrototypeCommands {
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         var root = Commands.literal("vep").executes(ctx -> {
             ctx.getSource().sendSuccess(() -> Component.literal("""
-                    §6VE 0.6 | §f/vep ui §7经济管理 (V)
+                    §6VE 0.12 | §f/vep ui §7经济管理 (V)
                     §f/vep init §7服主建场景   §f/vep status §7资金与就业
                     §f/vep join §7领取一次性测试资本（登录自动尝试）
                     §f/vep farm show §7农场   §f/vep bakery show §7面包厂

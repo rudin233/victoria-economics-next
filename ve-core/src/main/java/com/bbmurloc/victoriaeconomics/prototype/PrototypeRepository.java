@@ -108,4 +108,8 @@ public interface PrototypeRepository {
     List<Shipment> cargo();
     void ship(Shipment shipment);
     void deliver(UUID id, long tick);
+
+    void observe(int company, long tick, Operations delta);
+    Operations operations(int company, long day);
+
 }

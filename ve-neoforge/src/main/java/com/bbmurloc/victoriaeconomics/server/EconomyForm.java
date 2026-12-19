@@ -36,6 +36,13 @@ final class EconomyForm {
                         ? Money.parse(a[2]).minor() : 0;
                 game.exchange(tx, player, number, command, units, price, recipient, request);
             }
+            case "FULL", "CAPPED", "TARGET", "BUFFER", "FLOOR" -> game.configure(tx, player, number,
+                    com.bbmurloc.victoriaeconomics.prototype.ProductionPolicy.Setting.valueOf(a[0]),
+                    switch (a[0]) {
+                        case "FULL" -> 0;
+                        case "FLOOR" -> Money.parse(a[2]).minor();
+                        default -> Long.parseLong(a[3]);
+                    }, request);
             case "ORDER" -> game.order(tx, player, number, Integer.parseInt(a[4]), Integer.parseInt(a[3]), Money.parse(a[2]).minor(), request);
             case "FARM", "BAKERY", "MINE", "PIT", "MILL", "WORKS" -> number = game.found(tx, player, a[4], Sector.valueOf(a[0]),
                     Integer.parseInt(a[3]), district, request);
@@ -71,6 +78,13 @@ final class EconomyForm {
                 .append("\nfinance|totalPaid|").append(coins(r.shares().stream().mapToLong(Share::dividends).sum()))
                 .append("\ncompany|batch|").append(r.batch() == null ? "—" :
                         r.batch().workers() + " · " + coins(r.batch().payroll()) + " → " + r.batch().due());
+        extra.append("\npolicy|plan|").append(f.plan().reason())
+                .append("\npolicy|").append(f.policy.mode()).append("|×").append(f.policy.lines())
+                .append("\npolicy|TARGET|").append(f.policy.target())
+                .append("\npolicy|BUFFER|").append(f.policy.reserve())
+                .append("\npolicy|FLOOR|").append(coins(f.policy.cash()))
+                .append("\npolicy|PRICE|").append(coins(f.plan().quote()))
+                .append("\npolicy|LIMIT|").append(coins(f.plan().ceiling()));
         long day = com.bbmurloc.victoriaeconomics.prototype.Operations.day(m.tick());
         statistics(extra, "allTime", game.operations(number, -1));
         statistics(extra, "today", game.operations(number, day));

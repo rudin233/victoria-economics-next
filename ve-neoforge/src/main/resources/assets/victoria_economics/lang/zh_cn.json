@@ -115,7 +115,7 @@
   "vep.message.20": "请服主先执行 /vep init",
   "vep.message.21": "产能不足或未安装",
   "vep.message.22": "停产",
-  "vep.message.23": "位置失效",
+  "vep.message.23": "设备失效或位置异常",
   "vep.message.24": "矿藏耗尽",
   "vep.message.25": "超出限价",
   "vep.message.26": "等待运输",
@@ -178,5 +178,16 @@
   "vep.earnings": "经营利润",
   "vep.available": "当前可用现金",
   "vep.reserved": "当前预留",
-  "vep.distributable": "可分配利润"
+  "vep.distributable": "可分配利润",
+  "vep.policy": "生产计划",
+  "vep.guide.policy": "限产填×线数，目标及备料填×件数",
+  "vep.hint.policy": "现金底线、报价及进价上限填金额",
+  "vep.FULL": "满负荷",
+  "vep.CAPPED": "限产",
+  "vep.TARGET": "库存目标",
+  "vep.BUFFER": "备料目标",
+  "vep.FLOOR": "现金底线",
+  "vep.atTarget": "成品达到库存目标",
+  "vep.cashFloor": "需保留经营现金",
+  "vep.range": "检查计划参数范围"
 }

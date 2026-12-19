@@ -81,7 +81,7 @@ final class Production {
         long budget = (wages * INCOME_PERCENT + wealth * WEALTH_PERCENT) / 100;
         long loaves = 0;
         long spent = 0;
-        var sellers = firms.stream().sorted(java.util.Comparator.comparingLong(f -> f.plan.quote())).toList();
+        var sellers = ProductionPolicy.offers(firms, tx.at().tick());
         for (Company f : sellers) {
             if (f.sector != BAKERY || !canTrade(f, r.residents(), HOUSEHOLDS)) continue;
             long q = Math.min(def.demand() - loaves, Math.min(available(f.actor, BREAD), (budget - spent) / f.plan.quote()));
@@ -105,12 +105,18 @@ final class Production {
                 continue;
             }
             var ready = assets.stream().filter(m -> valid(m.site()) && m.credit() + m.health() >= 100).toList();
-            int lines = f.number <= 2 ? 1 : ready.size();
+            int possible = f.number <= 2 ? 1 : ready.size();
+            int output = f.sector == FARM ? def.wheat() : f.sector.output;
+            int lines = f.policy.scale(possible, output, stock.position(key(f.actor, f.sector.good)).total());
+            if (!f.plan.running()) f.reason("已停产");
+            else if (possible == 0) f.reason(assets.stream().anyMatch(m -> m.site() != null &&
+                    (!valid(m.site()) || m.health() == 0)) ? "Check site" : "No capacity");
+            else if (lines == 0) f.reason("At target");
             int used = 0;
             while (lines > 0 && used == 0) {
                 used = start(tx, f, sellers, r.residents(), free, lines--);
             }
-            if (used == 0 && f.number > 2 && ready.isEmpty()) f.reason("No capacity");
+
             free -= used;
             store.observe(f.number, tx.at().tick(), Operations.capacity(used / f.sector.workers,
                     f.number <= 2 ? 1 : assets.stream().filter(m -> m.site() != null).count()));
@@ -163,7 +169,8 @@ final class Production {
         if (free < workers) return waitFor(firm, "劳动力不足");
         // Exclusive asset and one unfinished batch per company. Only production can add its finished good.
         if (stock.position(key(firm.actor, s.good)).total() > s.capacity - output) return waitFor(firm, "成品仓满");
-        long funds = money.account(firm.actor).available();
+        long funds = money.account(firm.actor).available() - firm.policy.cash();
+        if (funds < payroll && firm.policy.cash() > 0) return waitFor(firm, "Cash floor");
         if (funds < payroll) return waitFor(firm, "工资资金不足");
         long material = 0;
         UUID id = UUID.randomUUID();
@@ -179,17 +186,30 @@ final class Production {
             for (var part : inputs.entrySet()) {
                 String good = part.getKey();
                 long missing = part.getValue() - available(firm.actor, good);
-                if (missing <= 0) continue;
-                Company supplier = sellers.stream().filter(candidate -> candidate.sector.good.equals(good)
-                        && available(candidate.actor, good) >= missing && canTrade(candidate, firm.actor, PROCUREMENT))
-                        .findFirst().orElse(null);
-                if (stock.position(key(firm.actor, good)).total() > FARM.capacity - missing)
-                    return waitFor(firm, "Await shipment");
-                if (supplier == null) return waitFor(firm, "Missing " + good);
-                if (supplier.plan.quote() > firm.plan.ceiling())
-                    return waitFor(firm, s == BAKERY ? "麦价高于采购上限" : "Above limit");
-                required = addExact(required, Math.multiplyExact(missing, supplier.plan.quote()));
-                orders.put(supplier, missing);
+                long desired = Math.max(missing, firm.policy.reserve() - stock.position(key(firm.actor, good)).total());
+                if (desired <= 0) continue;
+                long room = FARM.capacity - stock.position(key(firm.actor, good)).total();
+                if (room < missing) return waitFor(firm, "Await shipment");
+                boolean expensive = false;
+                long remaining = Math.min(room, desired);
+                for (Company supplier : sellers) {
+                    if (!supplier.sector.good.equals(good) || !canTrade(supplier, firm.actor, PROCUREMENT)) continue;
+                    long quantity = Math.min(available(supplier.actor, good), remaining);
+                    if (quantity == 0) continue;
+                    if (supplier.plan.quote() > firm.plan.ceiling()) { expensive = true; break; }
+                    quantity = Math.min(quantity, (funds - required) / supplier.plan.quote());
+                    if (quantity <= 0) {
+                        if (missing > 0) return waitFor(firm, "采购资金不足");
+                        break;
+                    }
+                    required = addExact(required, Math.multiplyExact(quantity, supplier.plan.quote()));
+                    orders.put(supplier, quantity);
+                    missing -= quantity;
+                    remaining -= quantity;
+                    if (remaining == 0) break;
+                }
+                if (missing > 0 && expensive) return waitFor(firm, s == BAKERY ? "麦价高于采购上限" : "Above limit");
+                if (missing > 0) return waitFor(firm, "Missing " + good);
             }
             if (funds < required) return waitFor(firm, "采购资金不足");
             for (var order : orders.entrySet()) {
@@ -227,7 +247,7 @@ final class Production {
         if (farm.plan.quote() > limit) return "麦价高于采购上限";
         if (quantity > available(farm.actor, farm.sector.good)) return "农场小麦不足";
         long amount = Math.multiplyExact(quantity, farm.plan.quote());
-        if (money.account(bakery.actor).available() < addExact(amount, payroll)) return "采购资金不足";
+        if (money.account(bakery.actor).available() - bakery.policy.cash() < addExact(amount, payroll)) return "采购资金不足";
         sell(tx, farm, bakery.actor, PROCUREMENT, quantity);
         store.observe(bakery.number, tx.at().tick(), Operations.expense(amount, 0));
         if (farm.sector == PIT) bakery.fuelCost = addExact(bakery.fuelCost, amount);
@@ -267,6 +287,7 @@ final class Production {
     }
 
     UUID capital(Execution tx, Company seller, Company buyer, long limit) {
+        if (seller.plan.quote() > money.account(buyer.actor).available() - buyer.policy.cash()) throw new IllegalArgumentException("Cash floor");
         if (seller.plan.quote() > limit) throw new IllegalArgumentException("Above limit");
         UUID id = sell(tx, seller, buyer.actor, PROCUREMENT, 1);
         stock.consume(tx, key(buyer.actor, TOOL), 1, id);
@@ -282,6 +303,7 @@ final class Production {
         var target = key(buyer.actor, good);
         long incoming = good.equals(BREAD) ? store.active(buyer.actor).map(Batch::output).orElse(0L) : 0;
         long capacity = good.equals(BREAD) ? BAKERY.capacity : FARM.capacity;
+        if (landed > money.account(buyer.actor).available() - buyer.policy.cash()) throw new IllegalArgumentException("Cash floor");
         if (hops == 0 || seller.plan.quote() + hops * FREIGHT > limit
                 || units > capacity - incoming - stock.position(target).total()
                 || store.cargo().stream().filter(x -> x.buyer() == buyer.number).count() >= MAX_SHIPMENTS)

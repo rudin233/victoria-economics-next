@@ -22,8 +22,8 @@ import static com.bbmurloc.victoriaeconomics.prototype.Scenario.*;
 /** One menu per connection. The only synchronized value travels server -> client. */
 public final class EconomyWindow {
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("victoria_economics", "economy");
-    private static final String[] PAGES = {"overview", "company", "goods", "finance", "equity"};
-    private static final String[] ACTIONS = {"FARM BAKERY MINE PIT MILL WORKS", "START STOP KIT INSTALL REMOVE", "PRICE LIMIT BUY ORDER", "DIVIDEND", "RAISE APPROVE INVEST LIST BID ASK CANCEL GIVE"};
+    private static final String[] PAGES = {"overview", "company", "goods", "finance", "equity", "policy"};
+    private static final String[] ACTIONS = {"FARM BAKERY MINE PIT MILL WORKS", "START STOP KIT INSTALL REMOVE", "PRICE LIMIT BUY ORDER", "DIVIDEND", "RAISE APPROVE INVEST LIST BID ASK CANCEL GIVE", "FULL CAPPED TARGET BUFFER FLOOR PRICE LIMIT"};
     private final TextField firm = new TextField().setText("1");
     private final TextField price = new TextField().setText("0.40");
     private final TextField quantity = new TextField().setText("20");
@@ -263,13 +263,17 @@ public final class EconomyWindow {
             case "GIVE" -> reference.getValue() + " ×" + quantity.getValue();
             case "BID", "ASK" -> quantity.getValue() + " @" + price.getValue();
             case "CANCEL", "INSTALL", "REMOVE" -> "#" + quantity.getValue();
-            case "DIVIDEND", "PRICE", "BUY", "LIMIT" -> price.getValue();
+            case "CAPPED", "TARGET", "BUFFER" -> quantity.getValue();
+            case "FLOOR", "DIVIDEND", "PRICE", "BUY", "LIMIT" -> price.getValue();
             default -> "";
         };
     }
 
     private static Component message(String text) {
         return switch (text) {
+            case "At target" -> tr("atTarget");
+            case "Cash floor" -> tr("cashFloor");
+            case "Plan range" -> tr("range");
             case "Invalid number" -> tr("number");
             case "已停产" -> tr("message.0");
             case "生产中" -> tr("message.1");

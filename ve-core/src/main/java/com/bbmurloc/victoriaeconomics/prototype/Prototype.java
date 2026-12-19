@@ -336,6 +336,7 @@ public final class Prototype {
             if (op == Plant.KIT) {
                 require(store.publicKits() < KIT_POOL && all.stream().filter(m -> m.company() == number).count() < MACHINES,
                         "No kits or slots left");
+                require(money.account(f.actor).available() - f.policy.cash() >= KIT_COST, "Cash floor");
                 UUID basis = UUID.randomUUID();
                 money.post(tx, Posting.EQUIPMENT, f.actor, region().treasury(), KIT_COST, basis);
                 next = new Machine(all.size() + 1, number, null, KIT_COST, 0, 100, 0, false);
@@ -434,5 +435,19 @@ public final class Prototype {
     }
 
     public Operations operations(int company, long day) { return store.operations(company, day); }
+
+
+    public String configure(Execution tx, UUID player, int number, ProductionPolicy.Setting setting, long value, UUID request) {
+        require(integrated, "Unavailable");
+        participant(tx, player);
+        var f = store.company(number);
+        actors.authorize(player, f.actor, Permission.MANAGE_PRODUCTION);
+        return ActorService.playerRequest(player, request).apply(tx, "p12/plan", () -> {
+            f.policy = f.policy.change(setting, value, f.sector);
+            store.save(f);
+            tx.recordIntent("p12/plan/" + tx.sequence(), player + "/" + number + "/" + f.policy);
+            return "OK";
+        }, number, setting, value);
+    }
 
 }

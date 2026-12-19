@@ -115,7 +115,7 @@
   "vep.message.20": "OP must run /vep init",
   "vep.message.21": "No capacity",
   "vep.message.22": "Off",
-  "vep.message.23": "Check site",
+  "vep.message.23": "Check equipment",
   "vep.message.24": "Deposit exhausted",
   "vep.message.25": "Above limit",
   "vep.message.26": "Await shipment",
@@ -178,5 +178,16 @@
   "vep.earnings": "Profit",
   "vep.available": "Cash free",
   "vep.reserved": "Reserved",
-  "vep.distributable": "Distributable"
+  "vep.distributable": "Distributable",
+  "vep.policy": "Planning",
+  "vep.guide.policy": "Use × for lines, stock or inputs",
+  "vep.hint.policy": "Use amount for floor and prices",
+  "vep.FULL": "Full",
+  "vep.CAPPED": "Cap",
+  "vep.TARGET": "Target",
+  "vep.BUFFER": "Buffer",
+  "vep.FLOOR": "Floor",
+  "vep.atTarget": "Stock target met",
+  "vep.cashFloor": "Cash floor",
+  "vep.range": "Invalid plan"
 }

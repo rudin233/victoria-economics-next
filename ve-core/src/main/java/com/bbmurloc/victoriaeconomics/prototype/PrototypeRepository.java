@@ -41,6 +41,7 @@ public interface PrototypeRepository {
         public final int number;
         public final String name;
         public final int district;
+        public ProductionPolicy policy = ProductionPolicy.DEFAULT;
         public long fuelCost;
         public boolean listed;
         public int round;

@@ -17,6 +17,7 @@ import com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository.Site;
 import static com.bbmurloc.victoriaeconomics.prototype.Prototype.Plant.*;
 import com.bbmurloc.victoriaeconomics.prototype.Exchange.Command;
 import static com.bbmurloc.victoriaeconomics.prototype.Exchange.Command.*;
+import com.bbmurloc.victoriaeconomics.prototype.ProductionPolicy.Setting;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
@@ -669,6 +670,47 @@ class PrototypeTest {
                 assertThat(w.game.operations(1, 1).unitMargin()).isEqualTo("—");
                 return true;
             });
+        }
+    }
+
+
+    @Test void nextBatchRespectsFloorAndTargetAndHonoursExistingPayroll() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            w.init();
+            w.act(FARM, START, 0);
+            w.tick(PERIOD);
+            assertThatThrownBy(() -> w.call(tx -> w.game.configure(tx, bob, 1, Setting.FULL, 0, UUID.randomUUID())))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            w.call(tx -> w.game.configure(tx, alice, 1, Setting.TARGET, 25, UUID.randomUUID()));
+            w.tick(PERIOD);
+            assertThat(w.firm(FARM).firm().plan().reason()).isEqualTo("At target");
+            assertThat(w.firm(FARM).firm().costs().wages()).isEqualTo(FARM.payroll);
+            w.call(tx -> w.game.configure(tx, alice, 1, Setting.CAPPED, 1, UUID.randomUUID()));
+            w.call(tx -> w.game.configure(tx, alice, 1, Setting.FLOOR, 19000, UUID.randomUUID()));
+            w.tick(PERIOD);
+            assertThat(w.firm(FARM).firm().plan().reason()).isEqualTo("Cash floor");
+        }
+    }
+
+
+    @Test void equalPricedFarmsShareFourPurchasesThenCheaperOfferWins() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            w.init();
+            startLine(w, FARM, new Site(6, 70, 0, FARM));
+            w.act(FARM, START, 0);
+            w.act(BAKERY, START, 0);
+            w.tick(5 * PERIOD);
+            w.call(tx -> {
+                assertThat(w.game.operations(1, -1).sold()).isEqualTo(60);
+                assertThat(w.game.operations(3, -1).sold()).isEqualTo(60);
+                return true;
+            });
+            w.act(FARM, PRICE, 10);
+            w.tick(PERIOD);
+            long margin = w.call(tx -> w.game.operations(1, -1).margin());
+            assertThat(margin).isZero();
         }
     }
 

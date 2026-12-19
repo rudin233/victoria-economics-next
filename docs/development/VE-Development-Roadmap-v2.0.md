@@ -4,6 +4,10 @@
 - **正式路线**。F0-D06 批准 F0～F6 和 F1＋F2 联合原型。FP 工作包、具体数值和退出指标仍为候选，业务实施另批。
 - [原提案](../research/finance-redesign/VE-Development-Roadmap-v2.0.md) · [设计索引](../design/README.md) · [FIN 归档](../design/VE-Core-Gameplay-Design-v2.0.md) · [总体规范](../design/VE-Server-Design-v2.0.md)
 
+## 0.12 归档后的玩法探索
+
+当前优先探索商业决策、多人博弈与解谜。按[玩法探索流程](../design/VE-Gameplay-Mechanics-Design-Principles.md)筛选[候选](../research/gameplay/Mechanics-Backlog.md)，独立轻量验证优先。保留 F0～F6 长期目标和原有专项审批边界。
+
 ## 1. 开发策略
 
 先证明金融玩法有趣，再增加支撑它的经济制度。采用纵向切片，每一阶段由可以体验的游戏结果驱动，不为将来可能存在的功能提前创建完整领域、数据库或 UI。F 为体验阶段编号，不覆盖 INIT、M1 或已确认的后续专项编号，也不是承诺工期。具体实现须经专项批准并遵守现行正式规范。

@@ -1,8 +1,10 @@
 # 综合原型进度
 
-当前为 0.12 集中试玩准备。分支 prototype/integrated-0.12，[PR #6 及实时检查](https://github.com/rudin233/victoria-economics-next/pull/6/checks)。以该分支最新提交为准。禁止自动合并。
+当前进入[玩法创意探索](../design/VE-Gameplay-Mechanics-Design-Principles.md)。0.12 的六个提交已通过 [PR #6](https://github.com/rudin233/victoria-economics-next/pull/6) 保留历史合并至 main（156ffe7），原分支 prototype/integrated-0.12 保留。[合并前 CI](https://github.com/rudin233/victoria-economics-next/actions/runs/50489370839) Windows 和 Ubuntu 均通过。
 
-## 第一轮归档
+合并授权仅覆盖归档。0.12 视觉与 GUI Scale、多人联机、YAWP 保护、设备及区块重载均未登记为通过，仍待人工实测。[F0 人工联合验收](../testing/F0-finance-acceptance.md)仍延期。保留旧实例、数据库、[实验报告与数据](../testing/prototype-012/README.md)和测试。下一步评估[玩法候选](../research/gameplay/Mechanics-Backlog.md)。
+
+## 第一轮## 第一轮归档
 
 | 阶段 | 完成与提交 | Windows / Ubuntu CI 运行编号 |
 |---|---|---|
@@ -38,6 +40,6 @@
 
 - 180 日压力组与 15 日成本报价对照均已完成。每日检查，180 日共 10800 轮，压力组第 6 日起支出为零，平原积压面包 92 件。证据保存在 docs/testing/prototype-012/。增量表单、跨区资本品与原型回归通过。下一步清洁构建与部署核验。
 
-- 0.12 交付提交见 git log -1，前五个里程碑 CI 50470182655、50470387602、50470490746、50470675412、50470904136 双通过。最终 CI 以 #6 检查页为准。
+- 0.12 交付提交 6358ad9，前五个里程碑 CI 50470182655、50470387602、50470490746、50470675412、50470904136 双通过。最终 CI 以 #6 检查页为准。
 - 本地 clean build --no-build-cache 执行 31 任务，JVM 7 + 106 + 26 全通过，无跳过。Python 部署测试 2 项通过。231 对翻译，JAR 嵌套三库与客户端引用检查通过。finance 双端安装及身份、绑定复核完成，SHA-256 为 3210a37feaf28bf8f9124f9ceaebcaf1d0cb3195dbe929e755f79f817c02100a。
-- 下一步按[试玩指南](../testing/Prototype-012.md)集中实测。未启动游戏。旧实例不迁移，位置重验、经济停滞和低流动性仍需关注。[实验记录](../testing/prototype-012/README.md)。
+- 待补验时按[试玩指南](../testing/Prototype-012.md)集中实测。未启动游戏。旧实例不迁移，位置重验、经济停滞和低流动性仍需关注。[实验记录](../testing/prototype-012/README.md)。

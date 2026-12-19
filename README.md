@@ -182,3 +182,7 @@ approval. [Closeout](docs/testing/M1-closeout.md)
 - [Testing and verification strategy](docs/testing/testing-strategy.md)
 - [NeoForge documentation](https://docs.neoforged.net/)
 - [Mojang mapping license](https://github.com/NeoForged/NeoForm/blob/main/Mojang.md)
+
+## Integrated prototype
+
+[Development and verification](docs/development/Prototype-Progress.md) · Open the finance UI with V or `/vep ui`. Select a company number and refresh. Confirm each change.

@@ -53,6 +53,13 @@ final class PrototypeCommands {
                     §7dividend 每股金额 流水号 · 面包厂另有 limit 限价 / buy 最高单价 流水号"""), false);
             return 1;
         });
+        root.then(Commands.literal("ui").executes(ctx -> {
+            var source = ctx.getSource();
+            var player = source.getPlayerOrException();
+            if (source.source != player || player instanceof FakePlayer || !allowsSession(source.getServer())
+                    || !net.neoforged.fml.ModList.get().isLoaded("ldlib2")) return reject(source, "需要本人和 finance 配置");
+            return EconomyWindow.open(player) ? 1 : 0;
+        }));
         root.then(Commands.literal("init").requires(s -> s.hasPermission(2))
                 .executes(ctx -> {
                     var source = ctx.getSource();

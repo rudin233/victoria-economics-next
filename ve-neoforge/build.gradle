@@ -1,4 +1,5 @@
 import java.nio.file.Files
+import java.security.MessageDigest
 
 plugins {
     id 'java-library'
@@ -178,4 +179,34 @@ idea {
         downloadSources = true
         downloadJavadoc = true
     }
+}
+
+// The finance pack supplies LDLib2. Keep it external and pin the compiler API to the same digest.
+def ld = new groovy.json.JsonSlurper().parse(rootProject.file('modpack/manifests/stable.json'))
+        .files.find { it.mods.ldlib2 == libs.versions.probe.ldlib.get() }
+def api = new File(gradle.gradleUserHomeDir, "caches/ve-api/${ld.file}")
+def localApi = rootProject.file("modpack/run/prototype-01-client/mods/${ld.file}")
+def fetchApi = tasks.register('verifyFinanceApi') {
+    def digest = ld.sha512
+    def sourceUrl = ld.url
+    outputs.file(api)
+    outputs.upToDateWhen { false }
+    doLast {
+        if (!api.exists()) {
+            api.parentFile.mkdirs()
+            if (localApi.exists()) Files.copy(localApi.toPath(), api.toPath())
+            else new URI(sourceUrl).toURL().withInputStream { input -> Files.copy(input, api.toPath()) }
+        }
+        if (HexFormat.of().formatHex(MessageDigest.getInstance('SHA-512').digest(api.bytes)) != digest)
+            throw new GradleException("Invalid LDLib2 checksum at $api")
+    }
+}
+def nested = tasks.register('financeLayoutApis', Sync) {
+    dependsOn fetchApi
+    from(zipTree(api)) { include 'META-INF/jarjar/taffy-*.jar', 'META-INF/jarjar/yoga-*.jar' }
+    into layout.buildDirectory.dir('finance-api')
+}
+dependencies {
+    implementation files(api).builtBy(fetchApi)
+    compileOnly fileTree(layout.buildDirectory.dir('finance-api')) { include '**/*.jar' }.builtBy(nested)
 }

@@ -128,4 +128,32 @@ public final class SqlitePrototype implements PrototypeRepository {
         return db().query("SELECT count(*) FROM m1_money_entry WHERE kind=? AND total>previous_total",
                 r -> r.getInt(1), kind).getFirst();
     }
+
+    @Override public List<Local> locals() {
+        return db().query("SELECT * FROM p06_local ORDER BY district", r -> new Local(r.getInt(1),
+                UUID.fromString(r.getString(2)), r.getLong(3), r.getLong(4), r.getLong(5)));
+    }
+
+    @Override public void save(Local l) {
+        db().update("""
+                INSERT INTO p06_local VALUES(?,?,?,?,?) ON CONFLICT(district) DO UPDATE SET
+                income=excluded.income,purchased=excluded.purchased,spending=excluded.spending
+                """, l.district(), l.residents().toString(), l.income(), l.purchased(), l.spending());
+    }
+
+    @Override public List<Shipment> cargo() {
+        return db().query("SELECT * FROM p06_shipment WHERE arrived IS NULL ORDER BY due,id",
+                r -> new Shipment(UUID.fromString(r.getString(1)), r.getInt(2), r.getString(3),
+                        r.getLong(4), r.getLong(5), r.getLong(6)));
+    }
+
+    @Override public void ship(Shipment s) {
+        db().update("INSERT INTO p06_shipment VALUES(?,?,?,?,?,?,NULL)", s.id().toString(),
+                s.buyer(), s.good(), s.quantity(), s.landed(), s.due());
+    }
+
+    @Override public void deliver(UUID id, long tick) {
+        if (db().update("UPDATE p06_shipment SET arrived=? WHERE id=? AND arrived IS NULL", tick,
+                id.toString()) != 1) throw new IllegalStateException("Already delivered");
+    }
 }

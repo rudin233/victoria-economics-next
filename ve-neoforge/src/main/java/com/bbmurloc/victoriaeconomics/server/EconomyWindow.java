@@ -181,8 +181,9 @@ public final class EconomyWindow {
         UUID player = sp.getUUID();
         var server = sp.getServer();
         busy = true;
+        int district = com.bbmurloc.victoriaeconomics.prototype.Scenario.district(sp.getBlockX(), sp.getBlockZ());
         var site = form.startsWith("INSTALL|") ? ProductionSites.latest(sp) : null;
-        app.runtime().submit(tx -> apply(app.prototype(), tx, player, form, site)).whenComplete((result, error) ->
+        app.runtime().submit(tx -> apply(app.prototype(), tx, player, form, site, district)).whenComplete((result, error) ->
                 server.execute(() -> {
                     busy = false;
                     if (!current(sp)) return;
@@ -202,7 +203,7 @@ public final class EconomyWindow {
         return true;
     }
 
-    private static String apply(Prototype game, Execution tx, UUID player, String form, com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository.Site site) {
+    private static String apply(Prototype game, Execution tx, UUID player, String form, com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository.Site site, int district) {
         String[] a = form.split("\\|", -1);
         if (a.length != 6 || !a[1].matches("[0-9]{1,2}")) throw new IllegalArgumentException("Firm #");
         int number = Integer.parseInt(a[1]);
@@ -211,7 +212,7 @@ public final class EconomyWindow {
             case "refresh" -> {}
             case "ORDER" -> game.order(tx, player, number, Integer.parseInt(a[4]), Integer.parseInt(a[3]), Money.parse(a[2]).minor(), request);
             case "FARM", "BAKERY", "MINE", "PIT", "MILL", "WORKS" -> number = game.found(tx, player, a[4], Sector.valueOf(a[0]),
-                    Integer.parseInt(a[3]), 0, request);
+                    Integer.parseInt(a[3]), district, request);
             case "KIT", "INSTALL", "REMOVE" -> game.equipment(tx, player, number,
                     Prototype.Plant.valueOf(a[0]), Integer.parseInt(a[3]), site, request);
             default -> {
@@ -228,8 +229,21 @@ public final class EconomyWindow {
         var f = r.firm();
         var c = f.costs();
         StringBuilder extra = new StringBuilder();
+        extra.append("\n*|district|").append(f.district).append(" · ").append(district);
+        for (var stats : game.indicators()) {
+            var local = stats.local();
+            var latest = game.history(local.district(), f.sector.good, 1);
+            extra.append("\noverview|zone").append(local.district()).append("|").append(stats.employed())
+                    .append(" / ").append(local.purchased()).append(" / ").append(coins(stats.savings()));
+            extra.append("\ngoods|zone").append(local.district()).append("|")
+                    .append(latest.isEmpty() ? "—" : coins(latest.getFirst().price()))
+                    .append(" · ").append(stats.ore()).append("/").append(stats.coal());
+        }
+        for (var cargo : game.cargo()) if (cargo.buyer() == number)
+            extra.append("\ngoods|cargo|").append(cargo.good()).append(" ×").append(cargo.quantity())
+                    .append(" → ").append(cargo.due());
         for (var other : game.companies()) {
-            extra.append("\ngoods|").append(other.sector).append("|#").append(other.number)
+            extra.append("\ngoods|").append(other.sector).append("|#").append(other.number).append(" R").append(other.district)
                     .append(" ").append(game.available(other, other.sector.good)).append(" @").append(coins(other.plan().quote()));
             extra.append("\noverview|").append(other.sector).append("|#").append(other.number).append(" ").append(other.name);
         }

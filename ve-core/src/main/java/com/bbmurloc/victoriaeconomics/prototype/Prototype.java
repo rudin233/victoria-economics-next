@@ -61,6 +61,14 @@ public final class Prototype {
         UUID residents = register(tx, Kind.POPULATION, "plain");
         grant(tx, residents, HOUSEHOLDS, Permission.TRADE_ACCEPT);
         money.post(tx, Posting.INITIAL_WEALTH, treasury, residents, WEALTH, UUID.randomUUID());
+        if (integrated) {
+            for (int i = 1; i < REGIONS.size(); i++) {
+                UUID local = register(tx, Kind.POPULATION, "region/" + i);
+                grant(tx, local, HOUSEHOLDS, Permission.TRADE_ACCEPT);
+                money.post(tx, Posting.INITIAL_WEALTH, treasury, local, REGIONS.get(i).wealth(), UUID.randomUUID());
+                store.save(new Local(i, local, 0, 0, 0));
+            }
+        }
         UUID founder = integrated ? enroll(tx, player, treasury) : fundPlayer(tx, player, treasury);
         for (var s : DEMO) {
             UUID firm = register(tx, Kind.ENTERPRISE, s.name());
@@ -284,7 +292,7 @@ public final class Prototype {
 
     public int found(Execution tx, UUID player, String name, Sector sector, int units, int district, UUID request) {
         require(integrated && name.matches("[\\p{L}0-9_-]{1,14}") && units > 0
-                && units <= CAPITAL_LIMIT / ISSUE_PRICE && district == 0, "Name, region or units");
+                && units <= CAPITAL_LIMIT / ISSUE_PRICE && district >= 0 && district < REGIONS.size(), "Name, region or units");
         UUID owner = participant(tx, player);
         return Integer.parseInt(ActorService.playerRequest(player, request).apply(tx, "p06/found", () -> {
             var all = store.companies();
@@ -325,7 +333,7 @@ public final class Prototype {
                 Machine m = all.stream().filter(x -> x.company() == number && x.id() == id).findFirst()
                         .orElseThrow(() -> new IllegalArgumentException("Not your kit"));
                 if (op == Plant.INSTALL) {
-                    require(site != null && site.type() == f.sector && production.valid(site)
+                    require(site != null && site.type() == f.sector && district(site.x(), site.z()) == f.district && production.valid(site)
                             && all.stream().noneMatch(x -> site.equals(x.site())), "Check marker and space");
                     require(m.site() == null, "Remove first");
                 } else require(m.site() != null && site == null, "Not installed");
@@ -347,7 +355,11 @@ public final class Prototype {
         Company seller = store.company(supplier);
         actors.authorize(player, buyer.actor, Permission.MANAGE_PRODUCTION);
         return ActorService.playerRequest(player, request).apply(tx, "p06/order", () -> {
-            if (seller.sector == WORKS) {
+            if (seller.district != buyer.district) {
+                require(buyer.sector.needs(seller.sector.good) || buyer.sector == BAKERY && seller.sector == BAKERY,
+                        "Import inputs or bread");
+                production.ship(tx, seller, buyer, quantity, limit, region().treasury());
+            } else if (seller.sector == WORKS) {
                 require(quantity == 1 && number > 2, "One machine per order");
                 var all = store.machines();
                 require(all.stream().filter(m -> m.company() == number).count() < MACHINES, "No machine slot");
@@ -364,4 +376,19 @@ public final class Prototype {
             return "Filled";
         }, number, supplier, quantity, limit);
     }
+
+    public record Indicators(Local local, int employed, long savings, long ore, long coal) {}
+    public List<Indicators> indicators() {
+        var r = region();
+        var areas = new java.util.ArrayList<Local>();
+        areas.add(new Local(0, r.residents(), r.income(), r.purchased(), r.spending()));
+        areas.addAll(store.locals());
+        return areas.stream().map(l -> {
+            int id = l.district();
+            var def = REGIONS.get(id);
+            return new Indicators(l, production.employed(id), money.account(l.residents()).available(),
+                    def.ore() - store.extracted(id, MINE), def.coal() - store.extracted(id, PIT));
+        }).toList();
+    }
+    public List<Shipment> cargo() { return store.cargo(); }
 }

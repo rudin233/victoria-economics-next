@@ -60,5 +60,10 @@
   "vep.ve:iron_ingot": "铁锭",
   "vep.ve:machine_tool": "通用机床",
   "vep.trade": "成交刻 / 量价",
-  "vep.ORDER": "下单"
+  "vep.ORDER": "下单",
+  "vep.district": "企业区 / 所在区",
+  "vep.zone0": "0 平原",
+  "vep.zone1": "1 西岭",
+  "vep.zone2": "2 东岸",
+  "vep.cargo": "在途 / 到期"
 }

@@ -60,5 +60,10 @@
   "vep.ve:iron_ingot": "Iron ingot",
   "vep.ve:machine_tool": "Machine tool",
   "vep.trade": "Tick / fill",
-  "vep.ORDER": "Order"
+  "vep.ORDER": "Order",
+  "vep.district": "Firm / Here",
+  "vep.zone0": "0 Plain",
+  "vep.zone1": "1 Hills",
+  "vep.zone2": "2 Coast",
+  "vep.cargo": "Transit / Due"
 }

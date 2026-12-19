@@ -84,4 +84,12 @@ public interface PrototypeRepository {
     void distribute(UUID company, UUID owner, long amount);
     int grants();
     int publicKits();
+
+    record Local(int district, UUID residents, long income, long purchased, long spending) {}
+    record Shipment(UUID id, int buyer, String good, long quantity, long landed, long due) {}
+    List<Local> locals();
+    void save(Local local);
+    List<Shipment> cargo();
+    void ship(Shipment shipment);
+    void deliver(UUID id, long tick);
 }

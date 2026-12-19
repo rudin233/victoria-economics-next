@@ -423,7 +423,7 @@ class PrototypeTest {
     }
 
     private int startLine(World w, Sector sector, Site site) throws Exception {
-        int number = w.call(tx -> w.game.found(tx, bob, sector.name() + site.x(), sector, 20, 0, UUID.randomUUID()));
+        int number = w.call(tx -> w.game.found(tx, bob, sector.name() + site.x(), sector, 20, district(site.x(), site.z()), UUID.randomUUID()));
         w.sites.add(site);
         String id = w.call(tx -> w.game.equipment(tx, bob, number, KIT, 0, null, UUID.randomUUID()));
         w.call(tx -> w.game.equipment(tx, bob, number, INSTALL, Integer.parseInt(id.substring(1)), site, UUID.randomUUID()));
@@ -455,6 +455,51 @@ class PrototypeTest {
                 return true;
             });
             w.reconcile();
+        }
+    }
+
+    @Test void landedPriceInTransitReservationAndArrivalAcrossRestart() throws Exception {
+        integrated = true;
+        var site = new Site(200, 68, 2, BAKERY);
+        var ticket = UUID.randomUUID();
+        try (var w = new World()) {
+            w.init();
+            startLine(w, BAKERY, site);
+            w.act(FARM, START, 0);
+            w.tick(PERIOD * 2);
+            assertThatThrownBy(() -> w.call(tx -> w.game.order(tx, bob, 3, 1, 30, 42, ticket)))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            for (int i = 0; i < 2; i++) w.call(tx -> w.game.order(tx, bob, 3, 1, 30, 43, ticket));
+            w.call(tx -> {
+                var r = w.game.report(tx, bob, 3);
+                assertThat(r.wheat()).isZero();
+                assertThat(r.batch()).isNull();
+                assertThat(w.game.cargo()).hasSize(1);
+                assertThat(w.game.cargo().getFirst().landed()).isEqualTo(1290);
+                assertThat(w.game.history(2, BREAD, 1)).isEmpty();
+                assertThat(w.game.indicators()).hasSize(3);
+                return true;
+            });
+            w.reconcile();
+        }
+        try (var w = new World()) {
+            w.sites.add(site);
+            w.tick(PERIOD);
+            w.call(tx -> {
+                assertThat(w.game.cargo()).isEmpty();
+                var b = w.game.report(tx, bob, 3).batch();
+                assertThat(b.inputCost()).isEqualTo(1290);
+                assertThat(b.payroll()).isEqualTo(920);
+                return true;
+            });
+            w.call(tx -> w.game.act(tx, bob, 3, PRICE, 295, UUID.randomUUID()));
+            w.tick(PERIOD);
+            w.call(tx -> {
+                assertThat(w.game.history(2, BREAD, 1).getFirst().price()).isEqualTo(295);
+                assertThat(w.game.history(0, BREAD, 1)).isEmpty();
+                assertThat(w.game.indicators().get(2).local().purchased()).isPositive();
+                return true;
+            });
         }
     }
 }

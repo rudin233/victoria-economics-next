@@ -1,0 +1,4 @@
+CREATE TABLE p06_local (
+    district INTEGER PRIMARY KEY, residents TEXT UNIQUE NOT NULL REFERENCES m1_actor(id),
+    income INTEGER NOT NULL, purchased INTEGER NOT NULL, spending INTEGER NOT NULL
+) STRICT;

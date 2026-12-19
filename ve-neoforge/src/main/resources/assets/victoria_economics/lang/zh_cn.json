@@ -88,7 +88,7 @@
   "vep.totalPaid": "累计派息",
   "vep.batch": "人数/工资/到期",
   "vep.guide.overview": "地区显示就业、面包销量、财富。上轮分层消费显示满足率、缺口及支出",
-  "vep.guide.company": "设备号 · 产能比例 · 位置",
+  "vep.guide.company": "设备号 · 效能 · 原值 · 位置。报废无退款",
   "vep.guide.goods": "各区 · 本品末价 / 铁煤余量",
   "vep.guide.finance": "当前余额、累计收支及分日指标",
   "vep.guide.equity": "星号为本人，按单号撤单",
@@ -192,5 +192,9 @@
   "vep.range": "检查计划参数范围",
   "vep.BASIC": "基础 · 面包",
   "vep.COMFORT": "改善 · 取暖煤",
-  "vep.DURABLE": "高级 · 铁制配件"
+  "vep.DURABLE": "高级 · 铁制配件",
+  "vep.inUse": "设备正在生产，请先停产并等待结算",
+  "vep.RETIRE": "报废",
+  "vep.retired": "累计报废原值",
+  "vep.loss": "累计损失"
 }

@@ -75,8 +75,7 @@ final class Production {
         for (Company f : firms) {
             boolean ready = machines.stream().filter(m -> m.company() == f.number && m.working())
                     .allMatch(m -> valid(m.site()));
-            if (ready) wages += finish(tx, f, r.residents());
-            else f.reason("Check site");
+            wages += finish(tx, f, r.residents(), ready);
         }
         var sellers = ProductionPolicy.offers(firms, tx.at().tick());
         Demand bread = consume(tx, r, sellers, Tier.BASIC, wages, wealth);
@@ -89,11 +88,11 @@ final class Production {
                 // A missing site must not keep an unfinished line at full health forever.
                 for (Machine m : assets) {
                     int idle = Math.incrementExact(m.idle());
-                    store.save(new Machine(m.id(), f.number, m.site(), m.cost(), idle, health(m, idle), 0, m.working()));
+                    store.save(new Machine(m.id(), f.number, m.site(), m.cost(), idle, IDLE.health(m.health(), idle, false), 0, m.working()));
                 }
                 continue;
             }
-            var ready = assets.stream().filter(m -> valid(m.site()) && m.credit() + m.health() >= 100).toList();
+            var ready = assets.stream().filter(m -> m.health() > 0 && valid(m.site()) && m.credit() + m.health() >= 100).toList();
             int possible = f.number <= 2 ? 1 : ready.size();
             int output = f.sector == FARM ? def.wheat() : f.sector.output;
             int lines = f.policy.scale(possible, output, stock.position(key(f.actor, f.sector.good)).total());
@@ -111,8 +110,8 @@ final class Production {
                     f.number <= 2 ? 1 : assets.stream().filter(m -> m.site() != null).count()));
             for (Machine m : assets) {
                 boolean working = ready.contains(m) && ready.indexOf(m) < used / f.sector.workers;
-                int idle = working || m.working() ? 0 : m.idle() + 1;
-                int health = health(m, idle);
+                int idle = idleDebt(m.idle(), working);
+                int health = IDLE.health(m.health(), idle, working);
                 int credit = valid(m.site()) ? Math.min(100, m.credit() + m.health() - (working ? 100 : 0)) : 0;
                 store.save(new Machine(m.id(), f.number, m.site(), m.cost(), idle, health, credit, working));
             }
@@ -132,7 +131,7 @@ final class Production {
                 && actors.byId(residents).status() == ActorService.Status.ACTIVE;
     }
 
-    private long finish(Execution tx, Company firm, UUID residents) {
+    private long finish(Execution tx, Company firm, UUID residents, boolean ready) {
         Batch b = store.active(firm.actor).orElse(null);
         if (b == null || b.due() > tx.at().tick()) return 0;
         if (!eligible(firm, residents)) {
@@ -141,10 +140,20 @@ final class Production {
         }
         store.complete(b.id(), tx.at().tick());
         money.payPayroll(tx, firm.actor, residents, b.id(), b.payroll());
+        if (!ready) {
+            // All contracted labour is owed at maturity, even for a lost batch. No new goods.
+            store.abort(b.id());
+            firm.costs = firm.costs.writeOff(b.inputCost(), b.payroll(), 0);
+            store.observe(firm.number, tx.at().tick(), new Operations(0,0,0,0,0,-b.payroll(),0,0,0,
+                    b.payroll(),b.inputCost() + b.payroll()));
+            firm.reason("Check site");
+            tx.recordIntent("p12/abort/" + b.id(), firm.actor + "/" + b.inputCost() + "/" + b.payroll());
+            return b.payroll();
+        }
         stock.produce(tx, key(firm.actor, firm.sector.good), b.output(), b.id());
         var c = firm.costs;
         firm.costs = new Costs(c.materials(), addExact(c.finished(), addExact(b.inputCost(), b.payroll())),
-                c.revenue(), c.cogs(), addExact(c.wages(), b.payroll()), c.purchases());
+                c.revenue(), c.cogs(), addExact(c.wages(), b.payroll()), c.purchases(), c.loss(), c.retired());
         store.observe(firm.number, tx.at().tick(), Operations.production(b.output(), b.inputCost() + b.payroll(), b.payroll()));
         firm.reason("已完工");
         tx.recordIntent("p01/done/" + b.id(), "BatchCompleted/" + firm.actor + "/" + b.output());
@@ -222,7 +231,7 @@ final class Production {
         }
         money.reservePayroll(tx, firm.actor, id, payroll);
         var c = firm.costs;
-        firm.costs = new Costs(c.materials() - material, c.finished(), c.revenue(), c.cogs(), c.wages(), c.purchases());
+        firm.costs = new Costs(c.materials() - material, c.finished(), c.revenue(), c.cogs(), c.wages(), c.purchases(), c.loss(), c.retired());
         long now = tx.at().tick();
         store.start(new Batch(id, firm.actor, now, addExact(now, PERIOD), workers, payroll, input, material, output));
         firm.reason("生产中");
@@ -247,7 +256,7 @@ final class Production {
         if (farm.sector == PIT) bakery.fuelCost = addExact(bakery.fuelCost, amount);
         var c = bakery.costs;
         bakery.costs = new Costs(addExact(c.materials(), amount), c.finished(), c.revenue(), c.cogs(),
-                c.wages(), addExact(c.purchases(), amount));
+                c.wages(), addExact(c.purchases(), amount), c.loss(), c.retired());
         return null;
     }
 
@@ -270,7 +279,7 @@ final class Production {
         var offer = market.offer(tx, SALES, seller.actor, buyer, good, quantity, new Money(amount), UUID.randomUUID());
         UUID settlement = market.accept(tx, agent, buyer, offer.id(), UUID.randomUUID());
         seller.costs = new Costs(c.materials(), c.finished() - cost, addExact(c.revenue(), amount),
-                addExact(c.cogs(), cost), c.wages(), c.purchases());
+                addExact(c.cogs(), cost), c.wages(), c.purchases(), c.loss(), c.retired());
         store.observe(seller.number, tx.at().tick(), Operations.sale(quantity, amount, cost));
         return settlement;
     }
@@ -308,7 +317,7 @@ final class Production {
         store.observe(buyer.number, tx.at().tick(), Operations.expense(landed, 0));
         store.ship(new Shipment(id, buyer.number, good, units, landed, addExact(tx.at().tick(), PERIOD * hops)));
         var c = buyer.costs;
-        buyer.costs = new Costs(c.materials(), c.finished(), c.revenue(), c.cogs(), c.wages(), addExact(c.purchases(), landed));
+        buyer.costs = new Costs(c.materials(), c.finished(), c.revenue(), c.cogs(), c.wages(), addExact(c.purchases(), landed), c.loss(), c.retired());
         tx.recordIntent("p06/ship/" + id, buyer.number + "/" + good + "/" + landed);
     }
 
@@ -321,12 +330,8 @@ final class Production {
         store.observe(buyer.number, tx.at().tick(), Operations.expense(0, bread ? shipment.quantity() : 0));
         if (shipment.good().equals(COAL)) buyer.fuelCost = addExact(buyer.fuelCost, cost);
         buyer.costs = new Costs(addExact(c.materials(), bread ? 0 : cost), addExact(c.finished(), bread ? cost : 0),
-                c.revenue(), c.cogs(), c.wages(), c.purchases());
+                c.revenue(), c.cogs(), c.wages(), c.purchases(), c.loss(), c.retired());
         tx.recordIntent("p06/delivery/" + shipment.id(), buyer.actor.toString());
-    }
-
-    private static int health(Machine m, int idle) {
-        return idle <= GRACE ? m.health() : Math.max(HEALTH_FLOOR, m.health() - WEAR);
     }
 
     private Demand consume(Execution tx, Local r, java.util.List<Company> sellers, Tier tier, long wages, long wealth) {

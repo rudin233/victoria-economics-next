@@ -323,7 +323,7 @@ public final class Prototype {
         }, name, sector, units, district));
     }
 
-    public enum Plant { KIT, INSTALL, REMOVE }
+    public enum Plant { KIT, INSTALL, REMOVE, RETIRE }
 
     public String equipment(Execution tx, UUID player, int number, Plant op, int id, Site site, UUID request) {
         require(integrated && number > 2, "Select your own firm");
@@ -339,11 +339,22 @@ public final class Prototype {
                 require(money.account(f.actor).available() - f.policy.cash() >= KIT_COST, "Cash floor");
                 UUID basis = UUID.randomUUID();
                 money.post(tx, Posting.EQUIPMENT, f.actor, region().treasury(), KIT_COST, basis);
-                next = new Machine(all.size() + 1, number, null, KIT_COST, 0, 100, 0, false);
+                next = new Machine(store.nextMachine(), number, null, KIT_COST, 0, 100, 0, false);
             } else {
                 Machine m = all.stream().filter(x -> x.company() == number && x.id() == id).findFirst()
                         .orElseThrow(() -> new IllegalArgumentException("Not your kit"));
+                require(!m.working(), "In use");
+                if (op == Plant.RETIRE) {
+                    require(m.site() == null && site == null, "Remove first");
+                    store.retire(id, tx.at().tick(), player);
+                    f.costs = f.costs.writeOff(0, 0, m.cost());
+                    store.observe(number, tx.at().tick(), new Operations(0,0,0,0,0,0,0,0,0,0,m.cost()));
+                    store.save(f);
+                    tx.recordIntent("p12/retire/" + id, player + "/" + m);
+                    return "#" + id;
+                }
                 if (op == Plant.INSTALL) {
+                    require(m.health() > 0, "Check site");
                     require(site != null && site.type() == f.sector && district(site.x(), site.z()) == f.district && production.valid(site)
                             && all.stream().noneMatch(x -> site.equals(x.site())), "Check marker and space");
                     require(m.site() == null, "Remove first");
@@ -379,7 +390,7 @@ public final class Prototype {
                 var all = store.machines();
                 require(all.stream().filter(m -> m.company() == number).count() < MACHINES, "No machine slot");
                 UUID id = production.capital(tx, seller, buyer, limit);
-                store.save(new Machine(all.size() + 1, number, null, seller.plan.quote(), 0, 100, 0, false));
+                store.save(new Machine(store.nextMachine(), number, null, seller.plan.quote(), 0, 100, 0, false));
                 tx.recordIntent("p06/capital/" + id, buyer.actor + "/" + seller.actor);
             } else {
                 require(buyer.sector.needs(seller.sector.good), "Wrong material");

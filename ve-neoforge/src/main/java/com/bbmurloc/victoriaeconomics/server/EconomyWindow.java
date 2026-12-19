@@ -23,7 +23,7 @@ import static com.bbmurloc.victoriaeconomics.prototype.Scenario.*;
 public final class EconomyWindow {
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("victoria_economics", "economy");
     private static final String[] PAGES = {"overview", "company", "goods", "finance", "equity", "policy"};
-    private static final String[] ACTIONS = {"FARM BAKERY MINE PIT MILL WORKS", "START STOP KIT INSTALL REMOVE", "PRICE LIMIT BUY ORDER", "DIVIDEND", "RAISE APPROVE INVEST LIST BID ASK CANCEL GIVE", "FULL CAPPED TARGET BUFFER FLOOR PRICE LIMIT"};
+    private static final String[] ACTIONS = {"FARM BAKERY MINE PIT MILL WORKS", "START STOP KIT INSTALL REMOVE RETIRE", "PRICE LIMIT BUY ORDER", "DIVIDEND", "RAISE APPROVE INVEST LIST BID ASK CANCEL GIVE", "FULL CAPPED TARGET BUFFER FLOOR PRICE LIMIT"};
     private final TextField firm = new TextField().setText("1");
     private final TextField price = new TextField().setText("0.40");
     private final TextField quantity = new TextField().setText("20");
@@ -262,7 +262,7 @@ public final class EconomyWindow {
             case "ORDER" -> "#" + reference.getValue() + " ×" + quantity.getValue() + " @" + price.getValue();
             case "GIVE" -> reference.getValue() + " ×" + quantity.getValue();
             case "BID", "ASK" -> quantity.getValue() + " @" + price.getValue();
-            case "CANCEL", "INSTALL", "REMOVE" -> "#" + quantity.getValue();
+            case "CANCEL", "INSTALL", "REMOVE", "RETIRE" -> "#" + quantity.getValue();
             case "CAPPED", "TARGET", "BUFFER" -> quantity.getValue();
             case "FLOOR", "DIVIDEND", "PRICE", "BUY", "LIMIT" -> price.getValue();
             default -> "";
@@ -271,6 +271,7 @@ public final class EconomyWindow {
 
     private static Component message(String text) {
         return switch (text) {
+            case "In use" -> tr("inUse");
             case "At target" -> tr("atTarget");
             case "Cash floor" -> tr("cashFloor");
             case "Plan range" -> tr("range");

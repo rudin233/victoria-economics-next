@@ -38,7 +38,7 @@ public final class SqlitePrototype implements PrototypeRepository {
                 new Plan(r.getBoolean("running"), r.getLong("quote"), r.getLong("ceiling"),
                         r.getBoolean("offering"), r.getString("reason")),
                 new Costs(r.getLong("materials"), r.getLong("finished"), r.getLong("revenue"),
-                        r.getLong("cogs"), r.getLong("wages"), r.getLong("purchases")), r.getInt("number"),
+                        r.getLong("cogs"), r.getLong("wages"), r.getLong("purchases"), r.getLong("loss"), r.getLong("retired")), r.getInt("number"),
                 r.getString("name"), r.getInt("district"));
             firm.policy = new ProductionPolicy(ProductionPolicy.Mode.valueOf(r.getString("mode")), r.getInt("lines"),
                     r.getInt("target"), r.getInt("buffer"), r.getLong("cash_floor"), r.getBoolean("imports"));
@@ -53,18 +53,18 @@ public final class SqlitePrototype implements PrototypeRepository {
         var p = f.plan();
         var c = f.costs();
         db().update("""
-                INSERT INTO p01_company VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                INSERT INTO p01_company VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(number) DO UPDATE SET listed=excluded.listed,issue_round=excluded.issue_round,
                 mode=excluded.mode,lines=excluded.lines,target=excluded.target,buffer=excluded.buffer,
                 cash_floor=excluded.cash_floor,imports=excluded.imports,
                 fuel_cost=excluded.fuel_cost,running=excluded.running,quote=excluded.quote,
                 ceiling=excluded.ceiling,offering=excluded.offering,reason=excluded.reason,
-                materials=excluded.materials,finished=excluded.finished,revenue=excluded.revenue,
+                loss=excluded.loss,retired=excluded.retired,materials=excluded.materials,finished=excluded.finished,revenue=excluded.revenue,
                 cogs=excluded.cogs,wages=excluded.wages,purchases=excluded.purchases
                 """, f.sector.name(), f.number, f.name, f.listed ? 1 : 0, f.round, f.district, f.fuelCost, f.actor.toString(), f.asset, p.running() ? 1 : 0, p.quote(),
                 p.ceiling(), p.offering() ? 1 : 0, f.policy.mode().name(), f.policy.lines(), f.policy.target(), f.policy.reserve(),
                 f.policy.cash(), f.policy.imports() ? 1 : 0, p.reason(), c.materials(), c.finished(),
-                c.revenue(), c.cogs(), c.wages(), c.purchases());
+                c.loss(), c.retired(), c.revenue(), c.cogs(), c.wages(), c.purchases());
     }
 
     @Override public Optional<Batch> active(UUID company) {
@@ -75,7 +75,7 @@ public final class SqlitePrototype implements PrototypeRepository {
     }
 
     @Override public void start(Batch b) {
-        db().update("INSERT INTO p01_batch VALUES (?,?,?,?,?,?,?,?,?,NULL)", b.id().toString(),
+        db().update("INSERT INTO p01_batch VALUES (?,?,?,?,?,?,?,?,0,?,NULL)", b.id().toString(),
                 b.company().toString(), b.start(), b.due(), b.workers(), b.payroll(), b.input(), b.inputCost(), b.output());
     }
 
@@ -113,7 +113,7 @@ public final class SqlitePrototype implements PrototypeRepository {
 
     @Override public List<Machine> machines() {
         return db().query("""
-                SELECT m.*,c.sector FROM p06_machine m JOIN p01_company c ON m.company=c.number ORDER BY m.id
+                SELECT m.*,c.sector FROM p06_machine m JOIN p01_company c ON m.company=c.number WHERE NOT EXISTS (SELECT 1 FROM p12_retired WHERE machine=m.id) ORDER BY m.id
                 """, r -> new Machine(r.getInt(1), r.getInt(2), r.getString(3) == null ? null :
                 Site.parse(r.getString(3), Sector.valueOf(r.getString("sector"))), r.getLong(4),
                 r.getInt(5), r.getInt(6), r.getInt(7), r.getBoolean(8)));
@@ -258,6 +258,20 @@ public final class SqlitePrototype implements PrototypeRepository {
         return db().query("SELECT * FROM p12_demand WHERE tick=? ORDER BY district,tier",
                 r -> new Demand(r.getInt(2), tick, com.bbmurloc.victoriaeconomics.prototype.Scenario.Tier.valueOf(r.getString(3)),
                         r.getLong(4), r.getLong(5), r.getLong(6), r.getLong(7)), tick);
+    }
+
+
+    @Override public int nextMachine() {
+        return db().query("SELECT coalesce(max(id),0)+1 FROM p06_machine", r -> r.getInt(1)).getFirst();
+    }
+
+    @Override public void retire(int machine, long tick, UUID executor) {
+        db().update("INSERT INTO p12_retired VALUES (?,?,?)", machine, tick, executor.toString());
+    }
+
+    @Override public void abort(UUID batch) {
+        if (db().update("UPDATE p01_batch SET aborted=1 WHERE id=? AND completed IS NOT NULL AND aborted=0",
+                batch.toString()) != 1) throw new IllegalStateException("Batch termination conflict");
     }
 
 }

@@ -19,7 +19,16 @@ public final class Scenario {
     // Integrated experiment, isolated from archived worlds. Fixed equipment stock is finite.
     public static final int BOOK_LIMIT = 32, ORDER_LIMIT = 10000, CHART = 16;
     public static final int PLAYERS = 12, FIRMS = 24, MACHINES = 4, KIT_POOL = 32;
-    public static final int GRACE = 6, WEAR = 5, HEALTH_FLOOR = 20, STAFF = 400;
+    public static final int GRACE = 60, WEAR = 1, HEALTH_FLOOR = 0, STAFF = 400;
+    public record IdleCurve(int grace, int decline, int floor) {
+        public int health(int previous, int debt, boolean used) {
+            return used || debt <= grace ? previous : Math.max(floor, previous - decline);
+        }
+    }
+    public static final IdleCurve IDLE = new IdleCurve(GRACE, WEAR, HEALTH_FLOOR);
+    public static int idleDebt(int previous, boolean used) {
+        return used ? Math.max(0, previous - 1) : Math.incrementExact(previous);
+    }
     public static final long KIT_COST = 3000, CAPITAL_LIMIT = 100_000;
     public record District(int workers, int demand, long wealth, int wagePercent, int wheat, int ore, int coal) {}
     public static final java.util.List<District> REGIONS = java.util.List.of(

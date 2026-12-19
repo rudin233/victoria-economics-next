@@ -88,7 +88,7 @@
   "vep.totalPaid": "Total paid",
   "vep.batch": "Staff/pay/due",
   "vep.guide.overview": "Jobs, bread sold, savings. Last round by tier shows fill rate, shortage and spending",
-  "vep.guide.company": "Kit · capacity · location",
+  "vep.guide.company": "ID, efficiency, cost and site. Retirement has no refund",
   "vep.guide.goods": "Last sale · iron / coal left",
   "vep.guide.finance": "Balances, totals and daily results",
   "vep.guide.equity": "* mine · cancel by order ID",
@@ -192,5 +192,9 @@
   "vep.range": "Invalid plan",
   "vep.BASIC": "Basic · bread",
   "vep.COMFORT": "Heat · coal",
-  "vep.DURABLE": "Fittings · iron"
+  "vep.DURABLE": "Fittings · iron",
+  "vep.inUse": "Stop and let the batch settle",
+  "vep.RETIRE": "Retire",
+  "vep.retired": "Retired cost",
+  "vep.loss": "Write-offs"
 }

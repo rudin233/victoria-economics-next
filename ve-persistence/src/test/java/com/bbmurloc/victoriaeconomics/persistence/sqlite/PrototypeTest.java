@@ -108,7 +108,7 @@ class PrototypeTest {
                     long capital = r.shares().stream().mapToLong(Share::capital).sum();
                     long dividends = r.shares().stream().mapToLong(Share::dividends).sum();
                     long wip = r.batch() == null ? 0 : r.batch().inputCost();
-                    assertThat(r.cash().total()).isEqualTo(capital + c.operatingCash() - dividends - fixed);
+                    assertThat(r.cash().total()).isEqualTo(capital + c.operatingCash() - dividends - fixed - c.retired());
                     assertThat(r.cash().reserved()).isEqualTo(r.batch() == null ? 0 : r.batch().payroll());
                     assertThat(r.cash().total() + c.materials() + c.finished() + wip + fixed + inbound)
                             .isEqualTo(capital + c.profit() - dividends);
@@ -418,12 +418,15 @@ class PrototypeTest {
             w.tick(PERIOD);
             Prototype.Report held = w.call(tx -> w.game.report(tx, bob, 3));
             assertThat(held.wheat()).isZero();
-            assertThat(held.cash().reserved()).isEqualTo(FARM.payroll);
+            assertThat(held.cash().reserved()).isZero();
+            assertThat(held.batch()).isNull();
+            assertThat(held.firm().costs().loss()).isEqualTo(FARM.payroll);
+            assertThat(w.status().employed()).isZero();
             w.sites.add(site);
             w.call(tx -> w.game.act(tx, bob, 3, STOP, 0, UUID.randomUUID()));
             w.tick(PERIOD);
             Prototype.Report done = w.call(tx -> w.game.report(tx, bob, 3));
-            assertThat(done.wheat()).isEqualTo(FARM.output);
+            assertThat(done.wheat()).isZero();
             assertThat(done.cash().total()).isEqualTo(20000 - KIT_COST - FARM.payroll);
             w.call(tx -> w.game.equipment(tx, bob, 3, REMOVE, 1, null, UUID.randomUUID()));
             w.tick((GRACE + 2) * PERIOD);
@@ -733,6 +736,46 @@ class PrototypeTest {
                 assertThat(Tier.BASIC.budget(0, 9000)).isPositive();
                 return true;
             });
+        }
+    }
+
+
+    @Test void idleCurvesUseIdenticalSchedulerRule() {
+        for (var curve : java.util.List.of(new IdleCurve(6,5,20), new IdleCurve(30,2,0), IDLE)) {
+            int health = 100, tokenHealth = 100, debt = 0;
+            for (int i = 1; i <= 200; i++) {
+                boolean token = i % 10 == 0;
+                debt = idleDebt(debt, token);
+                health = curve.health(health, i, false);
+                tokenHealth = curve.health(tokenHealth, debt, token);
+                if (i == 180 && curve == IDLE) assertThat(tokenHealth).isEqualTo(5);
+                if (i == 30 || i == 60 || i == 120 || i == 180 || i == 200)
+                    System.out.println(curve + "," + i + "," + health + "," + tokenHealth);
+            }
+            assertThat(health).isEqualTo(curve.floor());
+            assertThat(tokenHealth).isEqualTo(curve.floor());
+        }
+    }
+
+    @Test void retiredCapitalCannotBeReusedOrRefunded() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            w.init();
+            int f = startLine(w, FARM, new Site(7, 70, 0, FARM));
+            w.tick(PERIOD);
+            assertThatThrownBy(() -> w.call(tx -> w.game.equipment(tx, bob, f, REMOVE, 1, null, UUID.randomUUID())))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            w.call(tx -> w.game.act(tx, bob, f, STOP, 0, UUID.randomUUID()));
+            w.tick(PERIOD);
+            w.call(tx -> w.game.equipment(tx, bob, f, REMOVE, 1, null, UUID.randomUUID()));
+            UUID ticket = UUID.randomUUID();
+            for (int i = 0; i < 2; i++) w.call(tx -> w.game.equipment(tx, bob, f, RETIRE, 1, null, ticket));
+            var report = w.call(tx -> w.game.report(tx, bob, f));
+            assertThat(report.firm().costs().profit()).isEqualTo(-KIT_COST);
+            assertThat(report.cash().total()).isEqualTo(20000 - KIT_COST - FARM.payroll);
+            String next = w.call(tx -> w.game.equipment(tx, bob, f, KIT, 0, null, UUID.randomUUID()));
+            assertThat(next).isEqualTo("#2");
+            w.reconcile();
         }
     }
 

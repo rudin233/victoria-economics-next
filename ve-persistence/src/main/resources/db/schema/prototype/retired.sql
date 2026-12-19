@@ -1,0 +1,3 @@
+CREATE TABLE p12_retired (
+    machine INTEGER PRIMARY KEY REFERENCES p06_machine(id), tick INTEGER NOT NULL, executor TEXT NOT NULL
+) STRICT;

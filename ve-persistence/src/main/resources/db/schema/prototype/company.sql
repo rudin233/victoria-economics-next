@@ -9,6 +9,7 @@ CREATE TABLE p01_company (
     cash_floor INTEGER NOT NULL, imports INTEGER NOT NULL,
     reason TEXT NOT NULL,
     materials INTEGER NOT NULL CHECK(materials>=0), finished INTEGER NOT NULL CHECK(finished>=0),
+    loss INTEGER NOT NULL, retired INTEGER NOT NULL,
     revenue INTEGER NOT NULL CHECK(revenue>=0), cogs INTEGER NOT NULL CHECK(cogs>=0),
     wages INTEGER NOT NULL CHECK(wages>=0), purchases INTEGER NOT NULL CHECK(purchases>=0)
 ) STRICT;

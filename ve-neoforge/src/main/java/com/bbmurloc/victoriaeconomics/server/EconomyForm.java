@@ -47,7 +47,7 @@ final class EconomyForm {
             case "FARM", "BAKERY", "MINE", "PIT", "MILL", "WORKS" -> number = game.found(tx, player, a[4], Sector.valueOf(a[0]),
                     Integer.parseInt(a[3]), district, request);
             case "KIT" -> game.equipment(tx, player, number, Prototype.Plant.KIT, 0, null, request);
-            case "INSTALL", "REMOVE" -> game.equipment(tx, player, number,
+            case "INSTALL", "REMOVE", "RETIRE" -> game.equipment(tx, player, number,
                     Prototype.Plant.valueOf(a[0]), Integer.parseInt(a[3]), site, request);
             default -> {
                 var action = Prototype.Action.valueOf(a[0]);
@@ -71,6 +71,8 @@ final class EconomyForm {
         extra.append("\nequity|wallet|").append(coins(m.wallet()))
                 .append("\nequity|cashHeld|").append(coins(game.walletHeld(tx, player)))
                 .append("\nfinance|stockValue|").append(coins(c.materials())).append(" / ").append(coins(c.finished()))
+                .append("\nfinance|loss|").append(coins(c.loss()))
+                .append("\nfinance|retired|").append(coins(c.retired()))
                 .append("\nfinance|fixed|").append(coins(game.machines().stream().filter(k -> k.company() == f.number)
                         .mapToLong(Machine::cost).sum()))
                 .append("\nfinance|operations|").append(coins(c.operatingCash()))
@@ -121,7 +123,7 @@ final class EconomyForm {
             extra.append("\ngoods|trade|").append(sale.tick()).append(" · ").append(sale.quantity())
                     .append(" @").append(coins(sale.price()));
         for (var kit : game.machines()) if (kit.company() == number) {
-            extra.append("\ncompany|machine|#").append(kit.id()).append(" ").append(kit.health()).append("% ")
+            extra.append("\ncompany|machine|#").append(kit.id()).append(" ").append(kit.health()).append("% @").append(coins(kit.cost())).append(" ")
                     .append(kit.site() == null ? "—" : kit.site().key());
         }
         return "*|" + f.sector + "|#" + number + " " + f.name

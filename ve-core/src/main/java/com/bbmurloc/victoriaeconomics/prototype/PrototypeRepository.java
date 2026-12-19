@@ -28,8 +28,16 @@ public interface PrototypeRepository {
     void approve(UUID firm, int round, UUID owner);
     long votes(UUID firm, int round);
     record Plan(boolean running, long quote, long ceiling, boolean offering, String reason) {}
-    record Costs(long materials, long finished, long revenue, long cogs, long wages, long purchases) {
-        public long profit() { return revenue - cogs; }
+    record Costs(long materials, long finished, long revenue, long cogs, long wages, long purchases,
+                 long loss, long retired) {
+        public Costs(long materials, long finished, long revenue, long cogs, long wages, long purchases) {
+            this(materials, finished, revenue, cogs, wages, purchases, 0, 0);
+        }
+        Costs writeOff(long inputs, long payroll, long equipment) {
+            return new Costs(materials, finished, revenue, cogs, Math.addExact(wages, payroll), purchases,
+                    Math.addExact(loss, inputs + payroll + equipment), Math.addExact(retired, equipment));
+        }
+        public long profit() { return revenue - cogs - loss; }
         public long operatingCash() { return revenue - wages - purchases; }
     }
 
@@ -120,5 +128,10 @@ public interface PrototypeRepository {
     }
     void consume(Demand result);
     List<Demand> demand(long tick);
+
+
+    int nextMachine();
+    void retire(int machine, long tick, UUID executor);
+    void abort(UUID batch);
 
 }

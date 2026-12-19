@@ -17,6 +17,7 @@ public final class Scenario {
     public static final int ORE_DEPOSIT = 3600, COAL_DEPOSIT = 2400, FUEL = 5;
     public static final long INDUSTRIAL_LIMIT = 230;
     // Integrated experiment, isolated from archived worlds. Fixed equipment stock is finite.
+    public static final int BOOK_LIMIT = 32, ORDER_LIMIT = 10000, CHART = 16;
     public static final int PLAYERS = 12, FIRMS = 24, MACHINES = 4, KIT_POOL = 32;
     public static final int GRACE = 6, WEAR = 5, HEALTH_FLOOR = 20, STAFF = 400;
     public static final long KIT_COST = 3000, CAPITAL_LIMIT = 100_000;

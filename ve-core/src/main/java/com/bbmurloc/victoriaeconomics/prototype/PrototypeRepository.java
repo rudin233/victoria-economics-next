@@ -12,7 +12,21 @@ public interface PrototypeRepository {
                   long income, long purchased, long spending) {}
     record Batch(UUID id, UUID company, long start, long due, int workers, long payroll,
                  long input, long inputCost, long output) {}
-    record Share(UUID owner, long units, long capital, long dividends) {}
+    record Share(UUID owner, long units, long capital, long dividends, long basis, long realized) {
+        public Share(UUID owner, long units, long capital, long dividends) {
+            this(owner, units, capital, dividends, capital, 0);
+        }
+    }
+    record Order(long id, UUID firm, UUID owner, boolean bid, long price, long remaining, UUID hold) {}
+    record Fill(UUID firm, UUID buyer, UUID seller, long units, long price, long bid, long ask, long tick) {}
+    List<Order> book(UUID firm);
+    void place(Order order, long tick);
+    void reduce(Order order, long units);
+    void fill(Fill fill);
+    List<Fill> fills(UUID firm);
+    void position(Execution tx, UUID firm, Share position);
+    void approve(UUID firm, int round, UUID owner);
+    long votes(UUID firm, int round);
     record Plan(boolean running, long quote, long ceiling, boolean offering, String reason) {}
     record Costs(long materials, long finished, long revenue, long cogs, long wages, long purchases) {
         public long profit() { return revenue - cogs; }
@@ -28,6 +42,8 @@ public interface PrototypeRepository {
         public final String name;
         public final int district;
         public long fuelCost;
+        public boolean listed;
+        public int round;
         Plan plan;
         Costs costs;
 

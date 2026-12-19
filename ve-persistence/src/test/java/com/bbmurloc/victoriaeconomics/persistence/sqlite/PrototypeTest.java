@@ -15,6 +15,8 @@ import com.bbmurloc.victoriaeconomics.time.*;
 import com.bbmurloc.victoriaeconomics.time.EconomicScheduler.Execution;
 import com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository.Site;
 import static com.bbmurloc.victoriaeconomics.prototype.Prototype.Plant.*;
+import com.bbmurloc.victoriaeconomics.prototype.Exchange.Command;
+import static com.bbmurloc.victoriaeconomics.prototype.Exchange.Command.*;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
@@ -73,6 +75,10 @@ class PrototypeTest {
 
         void act(Sector firm, Action action, long amount) throws Exception {
             call(tx -> game.act(tx, alice, firm, action, amount, UUID.randomUUID()));
+        }
+
+        void trade(UUID player, Command command, long units, long price) throws Exception {
+            call(tx -> game.exchange(tx, player, 2, command, units, price, null, UUID.randomUUID()));
         }
 
         void tick(long amount) throws Exception {
@@ -500,6 +506,123 @@ class PrototypeTest {
                 assertThat(w.game.indicators().get(2).local().purchased()).isPositive();
                 return true;
             });
+        }
+    }
+
+    @Test void exchangePriceTimePriorityPartialFillsRecoveryRightsAndConservation() throws Exception {
+        integrated = true;
+        UUID charlie = UUID.randomUUID(), ticket = UUID.randomUUID();
+        try (var w = new World()) {
+            w.init();
+            w.call(tx -> w.game.login(tx, charlie));
+            assertThatThrownBy(() -> w.trade(bob, LIST, 0, 0)).hasCauseInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> w.trade(alice, ASK, 1, 800)).hasCauseInstanceOf(IllegalArgumentException.class);
+            w.trade(alice, LIST, 0, 0);
+            w.act(BAKERY, RAISE, 0);
+            w.call(tx -> w.game.act(tx, bob, BAKERY, INVEST, 0, UUID.randomUUID()));
+            w.act(BAKERY, RAISE, 0);
+            w.act(BAKERY, INVEST, 0);
+            assertThat(w.firm(BAKERY).cash().total()).isEqualTo(40000);
+            w.trade(alice, ASK, 5, 1200);
+            w.trade(bob, ASK, 3, 1200);
+            assertThatThrownBy(() -> w.trade(alice, BID, 1, 1200)).hasCauseInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> w.trade(bob, ASK, 8, 1201)).hasCauseInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> w.call(tx -> w.game.exchange(tx, bob, 2, GIVE, 8, 0, charlie, UUID.randomUUID())))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> w.call(tx -> {
+                w.game.exchange(tx, charlie, 2, BID, 6, 1300, null, ticket);
+                throw new IllegalStateException("rollback");
+            })).hasCauseInstanceOf(IllegalStateException.class);
+            for (int i = 0; i < 2; i++) w.call(tx -> w.game.exchange(tx, charlie, 2, BID, 6, 1300, null, ticket));
+            w.call(tx -> {
+                var buyer = w.game.report(tx, charlie, BAKERY);
+                assertThat(w.funds.account(buyer.mine().owner()).available()).isEqualTo(PLAYER - 7200);
+                assertThat(buyer.mine().basis()).isEqualTo(7200);
+                assertThat(w.game.fills(buyer.firm())).hasSize(2);
+                assertThat(w.game.book(buyer.firm()).getFirst().remaining()).isEqualTo(2);
+                return true;
+            });
+            assertThat(w.firm(BAKERY).mine().realized()).isEqualTo(1000);
+            assertThatThrownBy(() -> w.trade(charlie, BID, 999, 1000)).hasCauseInstanceOf(IllegalArgumentException.class);
+            w.trade(charlie, BID, 4, 1100);
+            w.reconcile();
+        }
+        try (var w = new World()) {
+            w.trade(alice, ASK, 1, 900);
+            long bid = w.call(tx -> {
+                var r = w.game.report(tx, charlie, BAKERY);
+                var b = w.game.book(r.firm()).getFirst();
+                assertThat(b.remaining()).isEqualTo(3);
+                assertThat(w.funds.account(r.mine().owner()).reserved()).isEqualTo(3300);
+                assertThat(w.game.fills(r.firm()).getFirst().price()).isEqualTo(1100);
+                return b.id();
+            });
+            assertThatThrownBy(() -> w.trade(alice, CANCEL, bid, 0)).hasCauseInstanceOf(IllegalArgumentException.class);
+            w.trade(charlie, CANCEL, bid, 0);
+            assertThatThrownBy(() -> w.trade(charlie, CANCEL, bid, 0)).hasCauseInstanceOf(IllegalArgumentException.class);
+            w.call(tx -> w.game.exchange(tx, alice, 2, GIVE, 24, 0, charlie, UUID.randomUUID()));
+            w.act(BAKERY, RAISE, 0);
+            assertThatThrownBy(() -> w.act(BAKERY, INVEST, 0)).hasCauseInstanceOf(IllegalArgumentException.class);
+            w.trade(charlie, APPROVE, 0, 0);
+            w.act(BAKERY, INVEST, 0);
+            assertThatThrownBy(() -> w.call(tx -> w.game.act(tx, charlie, BAKERY, START, 0, UUID.randomUUID())))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            w.call(tx -> {
+                var r = w.game.report(tx, charlie, BAKERY);
+                assertThat(w.funds.account(r.mine().owner()).reserved()).isZero();
+                assertThat(r.shares().stream().mapToLong(Share::units).sum()).isEqualTo(50);
+                assertThat(r.shares().stream().mapToLong(Share::capital).sum()).isEqualTo(50000);
+                assertThat(r.cash().total()).isEqualTo(50000);
+                assertThat(r.mine().units()).isEqualTo(31);
+                return true;
+            });
+            w.reconcile();
+        }
+    }
+
+    @Test void threeDaysWithFreightFinancingThinDemandAndSecurities() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            w.init();
+            w.act(BAKERY, RAISE, 0);
+            w.call(tx -> w.game.act(tx, bob, BAKERY, INVEST, 0, UUID.randomUUID()));
+            w.trade(alice, LIST, 0, 0);
+            w.trade(alice, ASK, 4, 1100);
+            w.trade(bob, BID, 3, 1200);
+            w.act(FARM, START, 0);
+            w.act(BAKERY, START, 0);
+            w.tick(PERIOD * 2);
+            w.act(BAKERY, STOP, 0);
+            w.tick(PERIOD);
+            w.act(BAKERY, DIVIDEND, 10);
+            var remote = new Site(165, 64, 20, BAKERY);
+            startLine(w, BAKERY, remote);
+            w.call(tx -> w.game.order(tx, bob, 3, 1, 30, 43, UUID.randomUUID()));
+            w.call(tx -> w.game.act(tx, bob, 3, PRICE, 280, UUID.randomUUID()));
+            w.act(BAKERY, START, 0);
+            w.tick(1200 - PERIOD * 3);
+            for (int day = 1; day <= 3; day++) {
+                if (day == 2) w.act(BAKERY, PRICE, MAX_QUOTE);
+                if (day == 3) w.act(BAKERY, PRICE, 260);
+                if (day > 1) w.tick(1200);
+                var market = w.status();
+                var farm = w.firm(FARM);
+                var bakery = w.firm(BAKERY);
+                w.call(tx -> {
+                    var east = w.game.indicators().get(2);
+                    var last = w.game.history(2, BREAD, 1).getFirst();
+                    assertThat(last.price()).isEqualTo(280);
+                    assertThat(w.game.history(0, BREAD, 1).getFirst().price()).isEqualTo(260);
+                    assertThat(w.game.fills(bakery.firm())).hasSize(1);
+                    System.out.printf("tick=%d centralSavings=%d eastSavings=%d wheat=%d bread=%d "
+                            + "farmCash=%d bakeryCash=%d profit=%d founder=%d remoteHealth=%d%n",
+                            market.tick(), market.residents(), east.savings(), farm.wheat(), bakery.bread(),
+                            farm.cash().total(), bakery.cash().total(), bakery.firm().costs().profit(),
+                            market.wallet(), w.game.machines().getFirst().health());
+                    return true;
+                });
+                if (day == 2) assertThat(bakery.bread()).isPositive();
+            }
         }
     }
 }

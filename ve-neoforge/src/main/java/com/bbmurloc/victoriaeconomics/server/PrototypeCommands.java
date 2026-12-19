@@ -45,9 +45,9 @@ final class PrototypeCommands {
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         var root = Commands.literal("vep").executes(ctx -> {
             ctx.getSource().sendSuccess(() -> Component.literal("""
-                    §6VE 0.1 | 平原区
+                    §6VE 0.6 | §f/vep ui §7经济管理 (V)
                     §f/vep init §7服主建场景   §f/vep status §7资金与就业
-                    §f/vep invite 玩家名 §7邀请一次   §f/vep join §7受邀加入
+                    §f/vep join §7领取一次性测试资本（登录自动尝试）
                     §f/vep farm show §7农场   §f/vep bakery show §7面包厂
                     §7企业子命令 start / stop / price 单价 / raise / invest
                     §7dividend 每股金额 流水号 · 面包厂另有 limit 限价 / buy 最高单价 流水号"""), false);
@@ -149,7 +149,7 @@ final class PrototypeCommands {
         var r = m.region();
         return "§6平原区 §7· 经济刻 " + m.tick() + " · 下一轮 " + (r.tick() + PERIOD)
                 + "\n§f个人可用 " + coins(m.wallet()) + "  居民余额 " + coins(m.residents())
-                + "\n就业 " + m.employed() + "/" + POPULATION + "  上轮实付工资 " + coins(r.income())
+                + "\n就业 " + m.employed() + "/" + STAFF + "  上轮实付工资 " + coins(r.income())
                 + "\n上轮面包消费 " + r.purchased() + "/" + DEMAND + "  实付 " + coins(r.spending())
                 + "\n§7查看企业 /vep farm show 或 /vep bakery show";
     }
@@ -173,6 +173,6 @@ final class PrototypeCommands {
                 + "\n实缴 " + coins(capital) + "  已分 " + coins(paid) + "  可分 " + coins(r.distributable())
                 + "\n§b我的股份 " + r.mine().units() + "/" + units + "  出资 " + coins(r.mine().capital())
                 + "  累计所得 " + coins(r.mine().dividends())
-                + (p.offering() ? "\n§e定向认购 " + NEW_UNITS + " 股 × " + coins(ISSUE_PRICE) + "，认购后共 " + (units + NEW_UNITS) + " 股" : "");
+                + (p.offering() ? "\n§e本轮认购 " + NEW_UNITS + " 股 × " + coins(ISSUE_PRICE) + "，认购后共 " + (units + NEW_UNITS) + " 股" : "");
     }
 }

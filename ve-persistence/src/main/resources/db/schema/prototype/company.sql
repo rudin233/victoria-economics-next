@@ -1,5 +1,6 @@
 CREATE TABLE p01_company (
     sector TEXT NOT NULL, number INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    listed INTEGER NOT NULL CHECK(listed IN (0,1)), issue_round INTEGER NOT NULL,
     district INTEGER NOT NULL, fuel_cost INTEGER NOT NULL CHECK(fuel_cost>=0),
     actor TEXT NOT NULL UNIQUE REFERENCES m1_actor(id), asset TEXT NOT NULL UNIQUE,
     running INTEGER NOT NULL CHECK(running IN (0,1)), quote INTEGER NOT NULL CHECK(quote>0),

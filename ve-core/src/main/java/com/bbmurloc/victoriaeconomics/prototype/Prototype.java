@@ -117,6 +117,7 @@ public final class Prototype {
 
     public String invite(Execution tx, UUID player, UUID invited) {
         var r = region();
+        if (integrated) return "测试玩家登录后可直接使用 /vep ui，无需定向邀请";
         require(player.equals(r.founder()) && !player.equals(invited) && r.invited() == null, "仅创始人可指定一名其他投资者");
         actors.requireActive(personal(tx, player));
         store.save(new Region(player, invited, false, r.treasury(), r.residents(), r.tick(), r.income(), r.purchased(), r.spending()));
@@ -227,7 +228,7 @@ public final class Prototype {
             case PRICE, LIMIT -> {
                 require(value > 0 && value <= MAX_QUOTE, "单价范围 0.01～1000.00");
                 boolean price = action == Action.PRICE;
-                require(price || f.sector.input > 0, "仅面包厂采购小麦");
+                require(price || f.sector.input > 0, "No input recipe");
                 f.plan = new Plan(p.running(), price ? value : p.quote(), price ? p.ceiling() : value, p.offering(), p.reason());
                 return (price ? "新报价 " : "小麦自动采购限价 ") + coins(value);
             }
@@ -242,11 +243,19 @@ public final class Prototype {
             case RAISE -> {
                 var shares = store.shares(f.actor);
                 require((integrated || shares.size() == 1 && shares.getFirst().owner().equals(owner)) && !p.offering(), "本轮已发起或已完成");
+                if (integrated) {
+                    f.round = Math.incrementExact(f.round);
+                    store.approve(f.actor, f.round, owner);
+                }
                 f.plan = new Plan(p.running(), p.quote(), p.ceiling(), true, p.reason());
+                if (integrated) return "Round " + f.round + " · " + NEW_UNITS + " × " + coins(ISSUE_PRICE);
                 return "定向增发 " + NEW_UNITS + " 股，每股 " + coins(ISSUE_PRICE) + "，仅限受邀者整笔认购";
             }
             case INVEST -> {
-                require(p.offering() && store.shares(f.actor).stream().noneMatch(s -> s.owner().equals(owner)),
+                var register = store.shares(f.actor);
+                if (integrated) require(store.votes(f.actor, f.round) > register.stream().mapToLong(Share::units).sum() / 2,
+                        "Majority approval required");
+                require(p.offering() && (integrated || register.stream().noneMatch(s -> s.owner().equals(owner))),
                         "没有可认购的定向发行");
                 subscribe(tx, owner, f.actor, NEW_UNITS);
                 f.plan = new Plan(p.running(), p.quote(), p.ceiling(), false, p.reason());
@@ -258,6 +267,7 @@ public final class Prototype {
                 require(value > 0 && total <= distributable(f, shares), "分红超过可分配收益或可用现金");
                 UUID basis = UUID.randomUUID();
                 for (var s : shares) {
+                    if (s.units() == 0) continue;
                     long amount = Math.multiplyExact(value, s.units());
                     money.post(tx, Posting.DIVIDEND, f.actor, s.owner(), amount, basis);
                     store.distribute(f.actor, s.owner(), amount);
@@ -345,6 +355,10 @@ public final class Prototype {
         }, number, op, id, String.valueOf(site));
     }
 
+    public long walletHeld(Execution tx, UUID player) {
+        return money.query(player, participant(tx, player)).reserved();
+    }
+
     public long available(Company company, String good) { return production.available(company.actor, good); }
     public List<Sale> history(int district, String good, int limit) { return store.history(district, good, limit); }
 
@@ -391,4 +405,31 @@ public final class Prototype {
         }).toList();
     }
     public List<Shipment> cargo() { return store.cargo(); }
+
+    public List<Order> book(Company f) { return store.book(f.actor); }
+    public List<Fill> fills(Company f) { return store.fills(f.actor); }
+    public long approvals(Company f) { return store.votes(f.actor, f.round); }
+    public List<Share> register(Company f) { return store.shares(f.actor); }
+
+    public String exchange(Execution tx, UUID player, int number, Exchange.Command command,
+                           long quantity, long price, UUID recipient, UUID request) {
+        require(integrated, "Unavailable");
+        UUID owner = participant(tx, player);
+        Company firm = store.company(number);
+        if (command != Exchange.Command.CANCEL) actors.requireActive(firm.actor);
+        if (command == Exchange.Command.LIST) actors.authorize(player, firm.actor, Permission.ISSUE_SHARES);
+        return ActorService.playerRequest(player, request).apply(tx, "p06/exchange", () -> {
+            UUID target = null;
+            if (command == Exchange.Command.GIVE) {
+                require(recipient != null, "Choose online player");
+                target = personal(tx, recipient);
+                money.query(recipient, target);
+                actors.requireActive(target);
+            }
+            new Exchange(store, money).execute(tx, firm, owner, command, quantity, price, target);
+            tx.recordIntent("p06/exchange/" + tx.sequence(), command + "/" + firm.actor + "/" + owner
+                    + "/" + quantity + "/" + price + "/" + target);
+            return "OK";
+        }, number, command, quantity, price, String.valueOf(recipient));
+    }
 }

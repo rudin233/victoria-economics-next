@@ -38,6 +38,8 @@ public final class SqlitePrototype implements PrototypeRepository {
                 new Costs(r.getLong("materials"), r.getLong("finished"), r.getLong("revenue"),
                         r.getLong("cogs"), r.getLong("wages"), r.getLong("purchases")), r.getInt("number"),
                 r.getString("name"), r.getInt("district"));
+            firm.listed = r.getBoolean("listed");
+            firm.round = r.getInt("issue_round");
             firm.fuelCost = r.getLong("fuel_cost");
             return firm;
         });
@@ -47,12 +49,13 @@ public final class SqlitePrototype implements PrototypeRepository {
         var p = f.plan();
         var c = f.costs();
         db().update("""
-                INSERT INTO p01_company VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(number) DO UPDATE SET fuel_cost=excluded.fuel_cost,running=excluded.running,quote=excluded.quote,
+                INSERT INTO p01_company VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(number) DO UPDATE SET listed=excluded.listed,issue_round=excluded.issue_round,
+                fuel_cost=excluded.fuel_cost,running=excluded.running,quote=excluded.quote,
                 ceiling=excluded.ceiling,offering=excluded.offering,reason=excluded.reason,
                 materials=excluded.materials,finished=excluded.finished,revenue=excluded.revenue,
                 cogs=excluded.cogs,wages=excluded.wages,purchases=excluded.purchases
-                """, f.sector.name(), f.number, f.name, f.district, f.fuelCost, f.actor.toString(), f.asset, p.running() ? 1 : 0, p.quote(),
+                """, f.sector.name(), f.number, f.name, f.listed ? 1 : 0, f.round, f.district, f.fuelCost, f.actor.toString(), f.asset, p.running() ? 1 : 0, p.quote(),
                 p.ceiling(), p.offering() ? 1 : 0, p.reason(), c.materials(), c.finished(),
                 c.revenue(), c.cogs(), c.wages(), c.purchases());
     }
@@ -75,13 +78,25 @@ public final class SqlitePrototype implements PrototypeRepository {
     }
 
     @Override public List<Share> shares(UUID company) {
-        return db().query("SELECT owner,units,paid_in,dividends FROM p01_share WHERE company=? ORDER BY sequence",
-                r -> new Share(UUID.fromString(r.getString(1)), r.getLong(2), r.getLong(3), r.getLong(4)), company.toString());
+        return db().query("SELECT owner,units,paid_in,dividends,basis,realized FROM p01_share WHERE company=? ORDER BY sequence",
+                r -> new Share(UUID.fromString(r.getString(1)), r.getLong(2), r.getLong(3), r.getLong(4), r.getLong(5), r.getLong(6)), company.toString());
     }
 
     @Override public void issue(Execution tx, UUID company, Share share) {
-        db().update("INSERT INTO p01_share VALUES (?,?,?,?,0,?,?)", company.toString(), share.owner().toString(),
-                share.units(), share.capital(), tx.at().tick(), tx.sequence());
+        db().update("""
+                INSERT INTO p01_share VALUES (?,?,?,?,0,?,?,?,0)
+                ON CONFLICT(company,owner) DO UPDATE SET units=units+excluded.units,
+                paid_in=paid_in+excluded.paid_in,basis=basis+excluded.basis
+                """, company.toString(), share.owner().toString(), share.units(), share.capital(),
+                tx.at().tick(), tx.sequence(), share.basis());
+    }
+
+    @Override public void position(Execution tx, UUID firm, Share p) {
+        db().update("""
+                INSERT INTO p01_share VALUES (?,?,?,0,0,?,?,?,?)
+                ON CONFLICT(company,owner) DO UPDATE SET units=excluded.units,
+                basis=excluded.basis,realized=excluded.realized
+                """, firm.toString(), p.owner().toString(), p.units(), tx.at().tick(), tx.sequence(), p.basis(), p.realized());
     }
 
     @Override public void distribute(UUID company, UUID owner, long amount) {
@@ -155,5 +170,46 @@ public final class SqlitePrototype implements PrototypeRepository {
     @Override public void deliver(UUID id, long tick) {
         if (db().update("UPDATE p06_shipment SET arrived=? WHERE id=? AND arrived IS NULL", tick,
                 id.toString()) != 1) throw new IllegalStateException("Already delivered");
+    }
+
+    @Override public List<Order> book(UUID firm) {
+        return db().query("""
+                SELECT id,owner,bid,price,remaining,hold FROM p06_orders WHERE company=? AND remaining>0
+                ORDER BY bid DESC, CASE bid WHEN 1 THEN -price ELSE price END,id
+                """, r -> new Order(r.getLong(1), firm, UUID.fromString(r.getString(2)), r.getBoolean(3),
+                r.getLong(4), r.getLong(5), UUID.fromString(r.getString(6))), firm.toString());
+    }
+
+    @Override public void place(Order o, long tick) {
+        db().update("INSERT INTO p06_orders VALUES(?,?,?,?,?,?,?,?,?)", o.id(), o.firm().toString(),
+                o.owner().toString(), o.bid() ? 1 : 0, o.price(), o.remaining(), o.remaining(), o.hold().toString(), tick);
+    }
+
+    @Override public void reduce(Order o, long amount) {
+        if (db().update("UPDATE p06_orders SET remaining=remaining-? WHERE id=? AND remaining>=?",
+                amount, o.id(), amount) != 1) throw new IllegalStateException("Order already used");
+    }
+
+    @Override public void fill(Fill f) {
+        db().update("INSERT INTO p06_fills VALUES(NULL,?,?,?,?,?,?,?,?)", f.firm().toString(),
+                f.buyer().toString(), f.seller().toString(), f.units(), f.price(), f.bid(), f.ask(), f.tick());
+    }
+
+    @Override public List<Fill> fills(UUID firm) {
+        return db().query("SELECT * FROM p06_fills WHERE company=? ORDER BY id DESC LIMIT ?",
+                r -> new Fill(firm, UUID.fromString(r.getString(3)), UUID.fromString(r.getString(4)),
+                        r.getLong(5), r.getLong(6), r.getLong(7), r.getLong(8), r.getLong(9)),
+                firm.toString(), com.bbmurloc.victoriaeconomics.prototype.Scenario.CHART);
+    }
+
+    @Override public void approve(UUID firm, int round, UUID owner) {
+        db().update("INSERT INTO p06_votes VALUES(?,?,?) ON CONFLICT DO NOTHING", firm.toString(), round, owner.toString());
+    }
+
+    @Override public long votes(UUID firm, int round) {
+        return db().query("""
+                SELECT coalesce(sum(s.units),0) FROM p06_votes v JOIN p01_share s
+                ON v.company=s.company AND v.owner=s.owner WHERE v.company=? AND v.round=?
+                """, r -> r.getLong(1), firm.toString(), round).getFirst();
     }
 }

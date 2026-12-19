@@ -4,6 +4,8 @@
 - **正式玩法规范**。负责人已逐轮确认 FIN-01～120。§5 逐字保留[输入原文](../research/finance-redesign/VE-Core-Gameplay-Design-v2.0.md)，范围限定与编号一并保留。适用范围按 F0-D01～08 执行。
 - [EXP 历史全文](../research/finance-redesign/VE-Core-Gameplay-Design-v1.0.md) · [总体规范](VE-Server-Design-v2.0.md) · [决策表](F0-A-decisions.md) · [路线图](../development/VE-Development-Roadmap-v2.0.md)
 
+- 玩法探索导航：[正式原则](VE-Gameplay-Mechanics-Design-Principles.md) · [研究候选](../research/gameplay/Mechanics-Backlog.md) · [参考索引](../research/gameplay/References.md)
+
 ## 1. 游戏定位
 
 Victoria Economics Next 是基于 Minecraft 三维世界的多人资本经营与金融模拟游戏。玩家通过发现价值、配置资本、组织企业和创造资产，建立自主商业事业，并以资本力量影响经济世界的发展。

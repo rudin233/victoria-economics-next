@@ -1,5 +1,9 @@
 # Victoria Economics 设计索引
 
+## 玩法创意探索
+
+[已确认的六项原则与探索流程](VE-Gameplay-Mechanics-Design-Principles.md) · [十项候选与经济研究问题](../research/gameplay/Mechanics-Backlog.md) · [长期设计参考](../research/gameplay/References.md) · [0.12 归档及未验收项](../development/Prototype-Progress.md)
+
 ## 现行实施基线
 
 [总体 V2.0](VE-Server-Design-v2.0.md) · [历史 V1.1](VE-Server-Design-v1.1.md) · [架构概览](../architecture/architecture-overview.md) · [ADR](../decisions/README.md) · [开发约束](../../AGENTS.md)

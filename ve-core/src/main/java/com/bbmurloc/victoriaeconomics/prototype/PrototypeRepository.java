@@ -132,4 +132,13 @@ public interface PrototypeRepository extends Governance.Port {
     void retire(int machine, long tick, UUID executor);
     void abort(UUID batch);
 
+
+    long arrival(int machine);
+    void move(int machine, int source, int destination, long tick, long due, UUID basis);
+    long sales(int district, String good, long since);
+    default boolean hasSlot(int firm) {
+        return machines().stream().filter(m -> m.company() == firm).count()
+                + cargo().stream().filter(x -> x.buyer() == firm && x.good().equals(Scenario.TOOL)).count() < Scenario.MACHINES;
+    }
+
 }

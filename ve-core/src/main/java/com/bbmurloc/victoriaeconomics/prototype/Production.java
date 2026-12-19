@@ -62,6 +62,10 @@ final class Production {
         }
         var plain = cycle(tx, all, new Local(0, r.residents(), 0, 0, 0));
         for (Local area : store.locals()) store.save(cycle(tx, all, area));
+        for (Company buyer : all) {
+            if (buyer.policy.imports() && buyer.plan.running() && buyer.sector.input > 0)
+                replenish(tx, buyer, all, r.treasury());
+        }
         store.save(new Region(r.founder(), r.invited(), r.joined(), r.treasury(), r.residents(), now,
                 plain.income(), plain.purchased(), plain.spending()));
     }
@@ -85,7 +89,7 @@ final class Production {
             boolean suspended = store.active(f.actor).isPresent();
             var assets = machines.stream().filter(m -> m.company() == f.number).toList();
             if (suspended) {
-                // A missing site must not keep an unfinished line at full health forever.
+                // A restricted actor cannot settle until cleared. Its equipment still ages.
                 for (Machine m : assets) {
                     int idle = Math.incrementExact(m.idle());
                     store.save(new Machine(m.id(), f.number, m.site(), m.cost(), idle, IDLE.health(m.health(), idle, false), 0, m.working()));
@@ -170,7 +174,7 @@ final class Production {
         long payroll = s.payroll * lines * district.wagePercent() / 100;
         if (!eligible(firm, residents)) return waitFor(firm, "主体或资产受限");
         if (free < workers) return waitFor(firm, "劳动力不足");
-        // Exclusive asset and one unfinished batch per company. Only production can add its finished good.
+        // Includes holds on incoming goods. Shipment placement also accounts for this batch.
         if (stock.position(key(firm.actor, s.good)).total() > s.capacity - output) return waitFor(firm, "成品仓满");
         long funds = money.account(firm.actor).available() - firm.policy.cash();
         if (funds < payroll && firm.policy.cash() > 0) return waitFor(firm, "Cash floor");
@@ -304,8 +308,8 @@ final class Production {
         long landed = Math.addExact(Math.multiplyExact(units, seller.plan.quote()), fee);
         String good = seller.sector.good;
         var target = key(buyer.actor, good);
-        long incoming = good.equals(BREAD) ? store.active(buyer.actor).map(Batch::output).orElse(0L) : 0;
-        long capacity = good.equals(BREAD) ? BAKERY.capacity : FARM.capacity;
+        long incoming = seller.sector == buyer.sector ? store.active(buyer.actor).map(Batch::output).orElse(0L) : 0;
+        long capacity = seller.sector == buyer.sector ? buyer.sector.capacity : FARM.capacity;
         if (landed > money.account(buyer.actor).available() - buyer.policy.cash()) throw new IllegalArgumentException("Cash floor");
         if (hops == 0 || seller.plan.quote() + hops * FREIGHT > limit
                 || units > capacity - incoming - stock.position(target).total()
@@ -314,11 +318,13 @@ final class Production {
         UUID id = sell(tx, seller, buyer.actor, PROCUREMENT, units);
         money.post(tx, Accounting.Posting.FREIGHT, buyer.actor, treasury, fee, id);
         stock.reserve(tx, target, Inventory.Purpose.TRADE, id, units);
-        store.observe(buyer.number, tx.at().tick(), Operations.expense(landed, 0));
+
         store.ship(new Shipment(id, buyer.number, good, units, landed, addExact(tx.at().tick(), PERIOD * hops)));
+        tx.recordIntent("p06/ship/" + id, buyer.number + "/" + good + "/" + landed);
+        if (good.equals(TOOL)) return;
+        store.observe(buyer.number, tx.at().tick(), Operations.expense(landed, 0));
         var c = buyer.costs;
         buyer.costs = new Costs(c.materials(), c.finished(), c.revenue(), c.cogs(), c.wages(), addExact(c.purchases(), landed), c.loss(), c.retired());
-        tx.recordIntent("p06/ship/" + id, buyer.number + "/" + good + "/" + landed);
     }
 
     private void arrive(Execution tx, Company buyer, Shipment shipment) {
@@ -326,10 +332,17 @@ final class Production {
         store.deliver(shipment.id(), tx.at().tick());
         var c = buyer.costs;
         long cost = shipment.landed();
-        boolean bread = shipment.good().equals(BREAD);
-        store.observe(buyer.number, tx.at().tick(), Operations.expense(0, bread ? shipment.quantity() : 0));
-        if (shipment.good().equals(COAL)) buyer.fuelCost = addExact(buyer.fuelCost, cost);
-        buyer.costs = new Costs(addExact(c.materials(), bread ? 0 : cost), addExact(c.finished(), bread ? cost : 0),
+        if (shipment.good().equals(TOOL)) {
+            stock.consume(tx, key(buyer.actor, TOOL), 1, shipment.id());
+            var machine = new Machine(store.nextMachine(), buyer.number, null, cost, 0, 100, 0, false);
+            store.save(machine);
+            tx.recordIntent("p12/capital/" + shipment.id(), machine.toString());
+            return;
+        }
+        boolean finished = buyer.sector.good.equals(shipment.good());
+        store.observe(buyer.number, tx.at().tick(), Operations.expense(0, finished ? shipment.quantity() : 0));
+        if (!finished && shipment.good().equals(COAL)) buyer.fuelCost = addExact(buyer.fuelCost, cost);
+        buyer.costs = new Costs(addExact(c.materials(), finished ? 0 : cost), addExact(c.finished(), finished ? cost : 0),
                 c.revenue(), c.cogs(), c.wages(), c.purchases(), c.loss(), c.retired());
         tx.recordIntent("p06/delivery/" + shipment.id(), buyer.actor.toString());
     }
@@ -352,6 +365,50 @@ final class Production {
         Demand result = new Demand(r.district(), tx.at().tick(), tier, need, bought, spent, budget);
         if (sites != null) store.consume(result);
         return result;
+    }
+
+
+    /** Optional fallback after local clearing. Replenish only uncovered inputs, including lots already in transit. */
+    private void replenish(Execution tx, Company buyer, java.util.List<Company> all, UUID treasury) {
+        if (buyer.plan.reason().equals("At target") || buyer.plan.reason().equals("成品仓满")) return;
+        int lines = buyer.number <= 2 ? 1 : (int) store.machines().stream()
+                .filter(m -> m.company() == buyer.number && valid(m.site()) && m.health() > 0).count();
+        lines = buyer.policy.scale(lines, buyer.sector.output, stock.position(key(buyer.actor, buyer.sector.good)).total()
+                + store.active(buyer.actor).map(Batch::output).orElse(0L));
+        if (lines == 0) return;
+        var offers = ProductionPolicy.offers(all, tx.at().tick());
+        offers.sort(java.util.Comparator.comparingLong(f -> f.plan.quote() + FREIGHT * distance(f.district, buyer.district)));
+        for (Sector input : Sector.values()) {
+            if (!buyer.sector.needs(input.good)) continue;
+            long desired = Math.max(buyer.policy.reserve(), (input == PIT ? FUEL : buyer.sector.input) * lines);
+            long missing = desired - stock.position(key(buyer.actor, input.good)).total();
+            if (missing <= 0) continue;
+            for (var supplier : offers) {
+                if (supplier.sector != input || !canTrade(supplier, buyer.actor, PROCUREMENT)) continue;
+                long units = Math.min(missing, available(supplier.actor, input.good));
+                if (units == 0) continue;
+                long landed = supplier.plan.quote() + FREIGHT * distance(supplier.district, buyer.district);
+                if (landed > buyer.plan.ceiling()) {
+                    if (buyer.plan.reason().startsWith("Missing ")) buyer.reason("Above limit");
+                    break;
+                }
+                if (supplier.district == buyer.district) {
+                    missing -= units;
+                    if (missing == 0) break;
+                    continue;
+                }
+                long cash = money.account(buyer.actor).available() - buyer.policy.cash()
+                        - buyer.sector.payroll * lines * REGIONS.get(buyer.district).wagePercent() / 100;
+                units = Math.min(units, cash / landed);
+                if (units <= 0 || store.cargo().stream().filter(x -> x.buyer() == buyer.number).count() >= MAX_SHIPMENTS) break;
+                ship(tx, supplier, buyer, units, buyer.plan.ceiling(), treasury);
+                store.save(supplier);
+                missing -= units;
+                if (buyer.plan.reason().startsWith("Missing ")) buyer.reason("Await shipment");
+                if (missing == 0) break;
+            }
+        }
+        store.save(buyer);
     }
 
 }

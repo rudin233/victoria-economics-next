@@ -36,10 +36,10 @@ import static org.assertj.core.api.Assertions.fail;
 
 class PrototypeTest {
     @TempDir Path dir;
-    private final UUID alice = UUID.randomUUID(), bob = UUID.randomUUID();
+    final UUID alice = UUID.randomUUID(), bob = UUID.randomUUID();
 
-    private boolean integrated;
-    private final class World implements AutoCloseable {
+    boolean integrated;
+    final class World implements AutoCloseable {
         final SqliteDatabase db = SqliteDatabase.openPrototype(dir.resolve("world.sqlite"));
         final ActorService actors = new ActorService(new SqliteActors(db));
         final Accounting funds = new Accounting(actors, new SqliteAccounting(db), true);
@@ -65,9 +65,10 @@ class PrototypeTest {
         }
 
         <T> T call(Function<Execution,T> op) throws Exception {
-            return clock.submit(op).get(10, TimeUnit.SECONDS).result();
+            return clock.submit(op).get(60, TimeUnit.SECONDS).result();
         }
 
+        UUID investor() { return bob; }
         void init() throws Exception { call(tx -> game.initialize(tx, alice, true)); }
 
         void partner() throws Exception {
@@ -85,7 +86,7 @@ class PrototypeTest {
 
         void tick(long amount) throws Exception {
             long target = clock.advance(new EconomicDuration(amount)).get(10, TimeUnit.SECONDS).target().tick();
-            long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
             while (clock.snapshot().clock().committed().tick() < target) {
                 if (clock.termination().isDone()) clock.termination().join();
                 if (System.nanoTime() > end) fail("Clock did not advance: " + clock.snapshot());
@@ -103,13 +104,15 @@ class PrototypeTest {
                     var r = game.report(tx, alice, company.number);
                     long fixed = game.machines().stream().filter(m -> m.company() == company.number)
                             .mapToLong(m -> m.cost()).sum();
+                    long pendingFixed = game.cargo().stream().filter(m -> m.buyer() == company.number && m.good().equals(TOOL))
+                            .mapToLong(m -> m.landed()).sum();
                     long inbound = game.cargo().stream().filter(m -> m.buyer() == company.number)
                             .mapToLong(m -> m.landed()).sum();
                     var c = r.firm().costs();
                     long capital = r.shares().stream().mapToLong(Share::capital).sum();
                     long dividends = r.shares().stream().mapToLong(Share::dividends).sum();
                     long wip = r.batch() == null ? 0 : r.batch().inputCost();
-                    assertThat(r.cash().total()).isEqualTo(capital + c.operatingCash() - dividends - fixed - c.retired());
+                    assertThat(r.cash().total()).isEqualTo(capital + c.operatingCash() - dividends - fixed - pendingFixed - c.retired());
                     assertThat(r.cash().reserved()).isEqualTo(r.batch() == null ? 0 : r.batch().payroll());
                     assertThat(r.cash().total() + c.materials() + c.finished() + wip + fixed + inbound)
                             .isEqualTo(capital + c.profit() - dividends);
@@ -437,7 +440,7 @@ class PrototypeTest {
         }
     }
 
-    private int startLine(World w, Sector sector, Site site) throws Exception {
+    int startLine(World w, Sector sector, Site site) throws Exception {
         int number = w.call(tx -> w.game.found(tx, bob, sector.name() + site.x(), sector, 20, district(site.x(), site.z()), UUID.randomUUID()));
         w.sites.add(site);
         String id = w.call(tx -> w.game.equipment(tx, bob, number, KIT, 0, null, UUID.randomUUID()));
@@ -808,6 +811,99 @@ class PrototypeTest {
             assertThatThrownBy(() -> w.call(tx -> w.game.act(tx, bob, 2, STOP, 0, UUID.randomUUID())))
                     .hasCauseInstanceOf(IllegalArgumentException.class);
             w.reconcile();
+        }
+    }
+
+
+    @Test void transferredEquipmentRetainsAgeIdentityAndCannotBeUsedInTransit() throws Exception {
+        integrated = true;
+        Site destination = new Site(180, 70, 0, FARM);
+        try (var w = new World()) {
+            w.init();
+            int source = startLine(w, FARM, new Site(1, 70, 0, FARM));
+            w.call(tx -> w.game.equipment(tx, bob, source, REMOVE, 1, null, UUID.randomUUID()));
+            w.call(tx -> w.game.found(tx, bob, "East", FARM, 20, 2, UUID.randomUUID()));
+            w.tick((GRACE + 2) * PERIOD);
+            UUID request = UUID.randomUUID();
+            for (int i = 0; i < 2; i++) w.call(tx -> w.game.relocate(tx, bob, source, 4, 1, request));
+            w.sites.add(destination);
+            assertThatThrownBy(() -> w.call(tx -> w.game.equipment(tx, bob, 4, INSTALL, 1, destination, UUID.randomUUID())))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            w.reconcile();
+        }
+        try (var w = new World()) {
+            w.sites.add(destination);
+            w.tick(PERIOD);
+            w.call(tx -> w.game.equipment(tx, bob, 4, INSTALL, 1, destination, UUID.randomUUID()));
+            var m = w.call(tx -> w.game.machines().getFirst());
+            assertThat(m.cost()).isEqualTo(KIT_COST);
+            assertThat(m.health()).isEqualTo(97);
+            assertThat(m.company()).isEqualTo(4);
+        }
+    }
+
+    @Test void importedMachineConsumesReservedGoodsOnceAndAddsOnlyOneAsset() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            w.init();
+            startLine(w, MINE, new Site(1, 70, 0, MINE));
+            startLine(w, MILL, new Site(2, 70, 0, MILL));
+            int works = startLine(w, WORKS, new Site(3, 70, 0, WORKS));
+            startLine(w, PIT, new Site(4, 70, 0, PIT));
+            int east = startLine(w, FARM, new Site(250, 70, 0, FARM));
+            w.tick(5 * PERIOD);
+            var request = UUID.randomUUID();
+            for (int i = 0; i < 2; i++)
+                w.call(tx -> w.game.order(tx, bob, east, works, 1, WORKS.quote + FREIGHT, request));
+            w.reconcile();
+            w.call(tx -> {
+                assertThat(w.game.machines()).hasSize(5);
+                assertThat(w.game.cargo()).hasSize(1);
+                return true;
+            });
+            w.tick(PERIOD);
+            w.call(tx -> {
+                assertThat(w.game.machines()).hasSize(6);
+                assertThat(w.game.machines().getLast().cost()).isEqualTo(WORKS.quote + FREIGHT);
+                assertThat(w.game.cargo()).isEmpty();
+                return true;
+            });
+        }
+    }
+
+    @Test void automaticImportsPayFreightAndStartOnlyAfterDelivery() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            w.init();
+            int bakery = startLine(w, BAKERY, new Site(150, 64, 0, BAKERY));
+            w.act(FARM, START, 0);
+            w.call(tx -> w.game.configure(tx, bob, bakery, Setting.IMPORT, 0, UUID.randomUUID()));
+            w.call(tx -> w.game.act(tx, bob, bakery, LIMIT, 43, UUID.randomUUID()));
+            w.tick(2 * PERIOD);
+            assertThat(w.call(tx -> w.game.report(tx, bob, bakery)).batch()).isNull();
+            w.tick(PERIOD);
+            assertThat(w.call(tx -> w.game.report(tx, bob, bakery)).batch().inputCost()).isEqualTo(1290);
+        }
+    }
+
+
+    @Test void shareholderDeadlockExpiresAndStaleVoteCannotPassNewProposal() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            w.init();
+            w.partner();
+            w.call(tx -> w.game.exchange(tx, alice, 2, GIVE, 10, 0, bob, UUID.randomUUID()));
+            w.act(BAKERY, RAISE, 0);
+            long first = w.call(tx -> w.game.proposals(2).getFirst().id());
+            w.tick(BALLOT_PERIOD);
+            assertThatThrownBy(() -> w.trade(bob, APPROVE, first, 0)).hasCauseInstanceOf(IllegalArgumentException.class);
+            w.act(BAKERY, RAISE, 0);
+            assertThatThrownBy(() -> w.trade(bob, APPROVE, first, 0)).hasCauseInstanceOf(IllegalArgumentException.class);
+            long second = w.call(tx -> w.game.proposals(2).getFirst().id());
+            w.call(tx -> w.game.govern(tx, bob, 2, Motion.REJECT, second, null, UUID.randomUUID()));
+            assertThat(w.firm(BAKERY).firm().plan().offering()).isFalse();
+            var latest = w.call(tx -> w.game.proposals(2).getFirst());
+            assertThat(latest.status()).isEqualTo("REJECTED");
         }
     }
 

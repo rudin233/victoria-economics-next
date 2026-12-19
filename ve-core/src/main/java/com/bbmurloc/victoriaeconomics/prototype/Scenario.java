@@ -36,6 +36,7 @@ public final class Scenario {
             new District(STAFF, DEMAND, WEALTH, 100, 30, ORE_DEPOSIT, COAL_DEPOSIT),
             new District(250, 8, 15000, 85, 24, 9000, 5400),
             new District(500, 16, 35000, 115, 36, 1800, 1200));
+    public static final int MACHINE_LOAD = 10;
     public static final int MAX_SHIPMENTS = 8, EDGE = 128, FREIGHT = 3;
     public static int district(int x, int z) { return x < -EDGE ? 1 : x >= EDGE ? 2 : 0; }
     public static int distance(int a, int b) { return a == b ? 0 : a == 0 || b == 0 ? 1 : 2; }

@@ -1,0 +1,52 @@
+package com.bbmurloc.victoriaeconomics.server;
+
+import com.bbmurloc.victoriaeconomics.prototype.Prototype;
+import com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository.Company;
+import com.bbmurloc.victoriaeconomics.time.EconomicCalendar;
+import static com.bbmurloc.victoriaeconomics.prototype.Prototype.coins;
+import static com.bbmurloc.victoriaeconomics.prototype.Scenario.*;
+
+/** Only standing offers, public terms, anonymous household statistics and executed trades. */
+final class RegionPanel {
+    private RegionPanel() {}
+
+    static void append(StringBuilder out, Prototype game, Company firm, long now, boolean internal) {
+        if (internal) row(out, firm.policy.imports() ? "IMPORT" : "LOCAL", "#" + firm.number);
+        var companies = game.companies();
+        var demand = game.demand();
+        long since = Math.max(0, now - EconomicCalendar.DEFAULT.dayLength() + 1);
+        for (var stats : game.indicators()) {
+            var local = stats.local();
+            int id = local.district();
+            var area = REGIONS.get(id);
+            int hops = distance(firm.district, id);
+            row(out, "zone" + id, "────────");
+            row(out, "wealth", coins(stats.savings()));
+            row(out, "houseFlow", coins(local.income()) + " / " + coins(local.spending()));
+            row(out, "employment", stats.employed() + " / " + area.workers());
+            row(out, "payIndex", area.wagePercent() + "%");
+            row(out, "labourCost", coins(firm.sector.payroll * area.wagePercent() / 100));
+            row(out, "resources", area.wheat() + " / " + stats.ore() + " / " + stats.coal());
+            row(out, "delivery", coins(hops * FREIGHT) + " / " + hops * PERIOD);
+            row(out, "moveFee", coins(hops * FREIGHT * MACHINE_LOAD));
+            for (var d : demand) if (d.district() == id)
+                row(out, d.tier().name(), d.bought() + " / " + d.need() + " · " + coins(d.budget()));
+            for (var sector : Sector.values()) {
+                long low = Long.MAX_VALUE, quantity = 0;
+                for (var f : companies) if (f.district == id && f.sector == sector) {
+                    long stock = game.available(f, sector.good);
+                    if (stock > 0) low = Math.min(low, f.plan().quote());
+                    quantity += stock;
+                }
+                var trades = game.history(id, sector.good, 1);
+                String price = trades.isEmpty() ? "—" : coins(trades.getFirst().price());
+                row(out, sector.good, (quantity == 0 ? "—" : coins(low)) + " ×" + quantity
+                        + " / " + price + " ×" + game.sales(id, sector.good, since));
+            }
+        }
+    }
+
+    private static void row(StringBuilder out, String label, String value) {
+        out.append("\nregions|").append(label).append("|").append(value);
+    }
+}

@@ -263,4 +263,22 @@ public final class SqlitePrototype extends SqliteGovernance implements Prototype
                 batch.toString()) != 1) throw new IllegalStateException("Batch termination conflict");
     }
 
+
+    @Override public long arrival(int machine) {
+        return db().query("SELECT coalesce(max(due),0) FROM p12_moves WHERE machine=?", r -> r.getLong(1), machine).getFirst();
+    }
+
+    @Override public void move(int machine, int source, int destination, long tick, long due, UUID basis) {
+        if (db().update("UPDATE p06_machine SET company=? WHERE id=? AND company=? AND site IS NULL AND working=0",
+                destination, machine, source) != 1) throw new IllegalStateException("Stale machinery");
+        db().update("INSERT INTO p12_moves VALUES (?,?,?,?,?,?)", machine, source, destination, tick, due, basis.toString());
+    }
+
+    @Override public long sales(int district, String good, long since) {
+        return db().query("""
+                SELECT coalesce(sum(o.quantity),0) FROM m1_settlement s JOIN m1_trade_offer o ON o.id=s.offer
+                JOIN p01_company f ON f.actor=o.seller WHERE s.at_tick>=? AND f.district=? AND o.good=?
+                """, r -> r.getLong(1), since, district, good).getFirst();
+    }
+
 }

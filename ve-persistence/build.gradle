@@ -30,3 +30,13 @@ tasks.named('jar', Jar).configure {
                    'FMLModType': 'GAMELIBRARY')
     }
 }
+
+tasks.register('prototypeStudy', JavaExec) {
+    group = 'verification'
+    description = 'Run the integrated 180-day experiment without starting Minecraft.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.bbmurloc.victoriaeconomics.persistence.sqlite.PrototypeStudy'
+    args layout.buildDirectory.dir('prototype-study').get().asFile.absolutePath,
+            providers.gradleProperty('veStudy').getOrElse('stress')
+}

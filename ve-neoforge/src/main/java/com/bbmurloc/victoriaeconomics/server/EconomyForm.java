@@ -39,10 +39,11 @@ final class EconomyForm {
                         ? Money.parse(a[2]).minor() : 0;
                 game.exchange(tx, player, number, command, units, price, recipient, request);
             }
-            case "FULL", "CAPPED", "TARGET", "BUFFER", "FLOOR" -> game.configure(tx, player, number,
+            case "MOVE" -> game.relocate(tx, player, number, Integer.parseInt(a[4]), Integer.parseInt(a[3]), request);
+            case "LOCAL", "IMPORT", "FULL", "CAPPED", "TARGET", "BUFFER", "FLOOR" -> game.configure(tx, player, number,
                     com.bbmurloc.victoriaeconomics.prototype.ProductionPolicy.Setting.valueOf(a[0]),
                     switch (a[0]) {
-                        case "FULL" -> 0;
+                        case "FULL", "LOCAL", "IMPORT" -> 0;
                         case "FLOOR" -> Money.parse(a[2]).minor();
                         default -> Long.parseLong(a[3]);
                     }, request);
@@ -101,7 +102,7 @@ final class EconomyForm {
         extra.append("\nboard|authority|").append(player.equals(manager) ? "✓" : "—");
         for (var motion : game.proposals(number)) {
             long weight = game.weight(motion.id(), r.mine().owner());
-            if (!internal && !f.listed && weight == 0) continue;
+            if (!internal && !f.listed && (weight == 0 || !motion.state(m.tick()).equals("OPEN"))) continue;
             extra.append("\nboard|").append(motion.motion()).append("|#").append(motion.id())
                     .append("\nboard|").append(motion.state(m.tick())).append("|")
                     .append(motion.yes()).append(" / ").append(motion.no()).append(" / ").append(motion.total());
@@ -115,6 +116,7 @@ final class EconomyForm {
                 extra.append("\nboard|ballot|").append(weight).append(" / ").append(motion.deadline());
         }
         securities(game, r, extra);
+        RegionPanel.append(extra, game, f, m.tick(), internal);
         for (var stats : game.indicators()) {
             var local = stats.local();
             var latest = game.history(local.district(), f.sector.good, 1);
@@ -146,6 +148,8 @@ final class EconomyForm {
             extra.append("\ngoods|trade|").append(sale.tick()).append(" · ").append(sale.quantity())
                     .append(" @").append(coins(sale.price()));
         for (var kit : game.machines()) if (kit.company() == number) {
+            long due = game.arrival(kit.id());
+            if (due > m.tick()) extra.append("\ncompany|cargo|#").append(kit.id()).append(" → ").append(due);
             extra.append("\ncompany|machine|#").append(kit.id()).append(" ").append(kit.health()).append("% @").append(coins(kit.cost())).append(" ")
                     .append(kit.site() == null ? "—" : kit.site().key());
         }

@@ -232,7 +232,7 @@ public final class Prototype {
                 boolean price = action == Action.PRICE;
                 require(price || f.sector.input > 0, "No input recipe");
                 f.plan = new Plan(p.running(), price ? value : p.quote(), price ? p.ceiling() : value, p.offering(), p.reason());
-                return (price ? "新报价 " : "小麦自动采购限价 ") + coins(value);
+                return (price ? "新报价 " : "自动采购限价 ") + coins(value);
             }
             case BUY -> {
                 require(f.sector == BAKERY && value > 0, "仅面包厂可指定本次小麦最高单价");
@@ -245,10 +245,7 @@ public final class Prototype {
             case RAISE -> {
                 var shares = store.shares(f.actor);
                 require((integrated || shares.size() == 1 && shares.getFirst().owner().equals(owner)) && !p.offering(), "本轮已发起或已完成");
-                if (integrated) {
-                    f.round = Math.incrementExact(f.round);
-
-                }
+                if (integrated) f.round = Math.incrementExact(f.round);
                 f.plan = new Plan(p.running(), p.quote(), p.ceiling(), true, p.reason());
                 if (integrated) return "Round " + f.round + " · " + NEW_UNITS + " × " + coins(ISSUE_PRICE);
                 return "定向增发 " + NEW_UNITS + " 股，每股 " + coins(ISSUE_PRICE) + "，仅限受邀者整笔认购";
@@ -334,7 +331,7 @@ public final class Prototype {
             var all = store.machines();
             Machine next;
             if (op == Plant.KIT) {
-                require(store.publicKits() < KIT_POOL && all.stream().filter(m -> m.company() == number).count() < MACHINES,
+                require(store.publicKits() < KIT_POOL && store.hasSlot(number),
                         "No kits or slots left");
                 require(money.account(f.actor).available() - f.policy.cash() >= KIT_COST, "Cash floor");
                 UUID basis = UUID.randomUUID();
@@ -343,7 +340,7 @@ public final class Prototype {
             } else {
                 Machine m = all.stream().filter(x -> x.company() == number && x.id() == id).findFirst()
                         .orElseThrow(() -> new IllegalArgumentException("Not your kit"));
-                require(!m.working(), "In use");
+                require(!m.working() && store.arrival(id) <= tx.at().tick(), "In use");
                 if (op == Plant.RETIRE) {
                     require(m.site() == null && site == null, "Remove first");
                     store.retire(id, tx.at().tick(), player);
@@ -381,14 +378,15 @@ public final class Prototype {
         Company seller = store.company(supplier);
         actors.authorize(player, buyer.actor, Permission.MANAGE_PRODUCTION);
         return ActorService.playerRequest(player, request).apply(tx, "p06/order", () -> {
+            if (seller.sector == WORKS) {
+                require(quantity == 1 && number > 2 && buyer.sector != WORKS, "One machine per order");
+                require(store.hasSlot(number), "No machine slot");
+            }
             if (seller.district != buyer.district) {
-                require(buyer.sector.needs(seller.sector.good) || buyer.sector == BAKERY && seller.sector == BAKERY,
+                require(buyer.sector.needs(seller.sector.good) || seller.sector == WORKS || buyer.sector == seller.sector,
                         "Import inputs or bread");
                 production.ship(tx, seller, buyer, quantity, limit, region().treasury());
             } else if (seller.sector == WORKS) {
-                require(quantity == 1 && number > 2, "One machine per order");
-                var all = store.machines();
-                require(all.stream().filter(m -> m.company() == number).count() < MACHINES, "No machine slot");
                 UUID id = production.capital(tx, seller, buyer, limit);
                 store.save(new Machine(store.nextMachine(), number, null, seller.plan.quote(), 0, 100, 0, false));
                 tx.recordIntent("p06/capital/" + id, buyer.actor + "/" + seller.actor);
@@ -486,5 +484,39 @@ public final class Prototype {
 
 
     public List<Demand> demand() { return store.demand(region().tick()); }
+
+
+    public long arrival(int machine) { return store.arrival(machine); }
+    public long sales(int district, String good, long since) { return store.sales(district, good, since); }
+
+    public String relocate(Execution tx, UUID player, int source, int destination, int id, UUID request) {
+        UUID owner = participant(tx, player);
+        Company from = store.company(source), to = store.company(destination);
+        int hops = distance(from.district, to.district);
+        require(integrated && source > 2 && destination > 2 && hops > 0 && from.sector == to.sector, "Relocation terms");
+        for (Company f : List.of(from, to)) {
+            actors.authorize(player, f.actor, Permission.MANAGE_PRODUCTION);
+            require(store.shares(f.actor).stream().noneMatch(s -> s.units() > 0 && !s.owner().equals(owner)), "Relocation terms");
+        }
+        return ActorService.playerRequest(player, request).apply(tx, "p12/move", () -> {
+            Machine m = store.machines().stream().filter(x -> x.id() == id && x.company() == source).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Not your kit"));
+            long now = tx.at().tick(), fee = MACHINE_LOAD * FREIGHT * hops;
+            require(!m.working() && m.site() == null && m.health() > 0 && store.arrival(id) <= now, "In use");
+            require(store.hasSlot(destination), "No machine slot");
+            require(money.account(to.actor).available() - to.policy.cash() >= m.cost() + fee, "Cash floor");
+            UUID basis = UUID.randomUUID();
+            money.post(tx, Posting.USED_EQUIPMENT, to.actor, from.actor, m.cost(), basis);
+            money.post(tx, Posting.FREIGHT, to.actor, region().treasury(), fee, basis);
+            var k = to.costs;
+            to.costs = new Costs(k.materials(), k.finished(), k.revenue(), k.cogs(), k.wages(),
+                    k.purchases() + fee, k.loss() + fee, k.retired());
+            store.save(to);
+            store.observe(destination, now, new Operations(0,0,0,0,0,-fee,0,0,0,0,fee));
+            store.move(id, source, destination, now, Math.addExact(now, PERIOD * hops), basis);
+            tx.recordIntent("p12/move/" + basis, player + "/" + m + "/" + destination + "/" + fee);
+            return "OK";
+        }, source, destination, id);
+    }
 
 }

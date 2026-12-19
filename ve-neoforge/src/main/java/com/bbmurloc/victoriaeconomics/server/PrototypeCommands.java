@@ -80,7 +80,7 @@ final class PrototypeCommands {
             firm.then(Commands.literal("show").executes(ctx -> submit(ctx,
                     (p, tx, player) -> {
                         var r = p.report(tx, player, sector);
-                        if (r.mine().units() == 0 && !player.equals(p.manager(r.firm())) && !r.firm().listed)
+                        if (r.mine().units() == 0 && !player.equals(p.manager(r.firm())))
                             return "请通过商品市场查看公开报价";
                         return show(r, tx.at().tick());
                     })));

@@ -25,6 +25,8 @@ final class EconomyForm {
         int number = Integer.parseInt(a[1]);
         UUID request = UUID.fromString(a[5]);
         switch (a[0]) {
+            case "MINIMUM", "LOW", "STANDARD", "HIGH", "TOP" ->
+                    game.wage(tx,player,number,Wage.valueOf(a[0]).ordinal()+1,request);
             case "refresh" -> {}
             case "REJECT", "APPOINT", "DISMISS", "APPROVE" -> game.govern(tx, player, number,
                     com.bbmurloc.victoriaeconomics.prototype.Governance.Motion.valueOf(a[0]),
@@ -91,6 +93,14 @@ final class EconomyForm {
                 .append("\npolicy|FLOOR|").append(coins(f.policy.cash()))
                 .append("\npolicy|PRICE|").append(coins(f.plan().quote()))
                 .append("\npolicy|LIMIT|").append(coins(f.plan().ceiling()));
+        int lines = number <= 2 ? 1 : (int) game.machines().stream().filter(x -> x.company() == number
+                && x.site() != null && x.health() > 0).count();
+        int planned = Math.min(lines, f.policy.lines()) * f.sector.workers;
+        int spare = REGIONS.get(f.district).workers() - game.indicators().get(f.district).employed();
+        extra.append("\ncompany|payIndex|").append(coins(game.rates(f.district).base()))
+                .append("\ncompany|").append(f.wage).append("|").append(coins(game.rate(f)))
+                .append("\ncompany|payPlan|").append(planned).append(" / ").append(spare)
+                .append("\ncompany|payCost|").append(coins(game.rate(f) * planned));
         long day = com.bbmurloc.victoriaeconomics.prototype.Operations.day(m.tick());
         statistics(extra, "allTime", game.operations(number, -1));
         statistics(extra, "today", game.operations(number, day));

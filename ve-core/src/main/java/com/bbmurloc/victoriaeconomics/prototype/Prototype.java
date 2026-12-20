@@ -519,4 +519,21 @@ public final class Prototype {
         }, source, destination, id);
     }
 
+
+    public Rates rates(int district) { return store.rates(district); }
+    public long rate(Company f) { return Labour.rate(f, rates(f.district)); }
+
+    public String wage(Execution tx, UUID player, int number, int level, UUID request) {
+        require(integrated && level >= 1 && level <= Wage.values().length, "Wage tier 1-5");
+        participant(tx,player);
+        Company f = store.company(number);
+        actors.authorize(player,f.actor,Permission.MANAGE_PRODUCTION);
+        return ActorService.playerRequest(player,request).apply(tx,"p16/wage",() -> {
+            f.wage = Wage.values()[level-1];
+            store.save(f);
+            tx.recordIntent("p16/wage/" + tx.sequence(),player + "/" + number + "/" + level);
+            return "#" + number + " · " + level + " · " + coins(rate(f));
+        },number,level);
+    }
+
 }

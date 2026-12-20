@@ -23,7 +23,7 @@ import static com.bbmurloc.victoriaeconomics.prototype.Scenario.*;
 public final class EconomyWindow {
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("victoria_economics", "economy");
     private static final String[] PAGES = {"overview", "company", "goods", "finance", "equity", "policy", "board", "regions"};
-    private static final String[] ACTIONS = {"FARM BAKERY MINE PIT MILL WORKS", "START STOP KIT INSTALL REMOVE RETIRE", "PRICE LIMIT BUY ORDER", "DIVIDEND", "RAISE INVEST LIST BID ASK CANCEL GIVE", "FULL CAPPED TARGET BUFFER FLOOR PRICE LIMIT", "APPOINT DISMISS APPROVE REJECT RAISE DIVIDEND LIST", "LOCAL IMPORT ORDER MOVE"};
+    private static final String[] ACTIONS = {"FARM BAKERY MINE PIT MILL WORKS", "START STOP KIT INSTALL REMOVE RETIRE PAY", "PRICE LIMIT BUY ORDER", "DIVIDEND", "RAISE INVEST LIST BID ASK CANCEL GIVE", "FULL CAPPED TARGET BUFFER FLOOR PRICE LIMIT", "APPOINT DISMISS APPROVE REJECT RAISE DIVIDEND LIST", "LOCAL IMPORT ORDER MOVE"};
     private final TextField firm = new TextField().setText("1");
     private final TextField price = new TextField().setText("0.40");
     private final TextField quantity = new TextField().setText("20");
@@ -40,6 +40,7 @@ public final class EconomyWindow {
     private final ScrollerView rows = new ScrollerView();
     private final UIElement actions = new UIElement();
     private final SyncValue<String> snapshot = new SyncValue<>("economy", String.class, "");
+    private boolean payroll;
     private int page;
     private String pending;
     private String data = "";
@@ -80,7 +81,7 @@ public final class EconomyWindow {
         for (int i = 0; i < PAGES.length; i++) {
             int tab = i;
             nav.addChild(button(PAGES[i], 68, () -> {
-                if (client) { page = tab; pending = null; render(); }
+                if (client) { payroll = false; page = tab; pending = null; render(); }
             }));
         }
         nav.addChild(new Label().setValue(tr("select")));
@@ -179,11 +180,17 @@ public final class EconomyWindow {
         wrap(rows, tr("hint." + PAGES[page]).getString(), "§e", column);
         int index = 0;
         UIElement bar = null;
-        for (String name : ACTIONS[page].split(" ")) {
+        for (String name : (payroll ? "MINIMUM LOW STANDARD HIGH TOP BACK" : ACTIONS[page]).split(" ")) {
             if (name.isEmpty()) continue;
             if (index++ % 4 == 0) actions.addChild(bar = row(19));
             bar.addChild(button(name, (column + 4) / 4, () -> {
                 if (busy) return;
+                if (name.equals("PAY") || name.equals("BACK")) {
+                    payroll = name.equals("PAY");
+                    pending = null;
+                    render();
+                    return;
+                }
                 if (!firm.getValue().equals(selection)) {
                     notice(tr("ready"));
                     return;

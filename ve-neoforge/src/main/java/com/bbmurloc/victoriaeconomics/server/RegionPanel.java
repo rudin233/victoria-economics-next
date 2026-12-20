@@ -24,8 +24,8 @@ final class RegionPanel {
             row(out, "wealth", coins(stats.savings()));
             row(out, "houseFlow", coins(local.income()) + " / " + coins(local.spending()));
             row(out, "employment", stats.employed() + " / " + area.workers());
-            row(out, "payIndex", area.wagePercent() + "%");
-            row(out, "labourCost", coins(firm.sector.payroll * area.wagePercent() / 100));
+            row(out, "payIndex", coins(game.rates(id).base()));
+            row(out, "labourCost", coins(firm.sector.workers * game.rates(id).base()));
             row(out, "resources", area.wheat() + " / " + stats.ore() + " / " + stats.coal());
             row(out, "delivery", coins(hops * FREIGHT) + " / " + hops * PERIOD);
             row(out, "moveFee", coins(hops * FREIGHT * MACHINE_LOAD));

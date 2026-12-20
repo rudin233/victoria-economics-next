@@ -22,11 +22,20 @@ public final class Scenario {
     public static final int PLAYERS = 12, FIRMS = 24, MACHINES = 4, KIT_POOL = 32;
     public static final int STAFF = 400;
     public static final long KIT_COST = 3000, CAPITAL_LIMIT = 100_000;
-    public record District(int workers, int demand, long wealth, int wagePercent, int wheat, int ore, int coal) {}
+    public record District(int population, int participation, int demand, long wealth, int initialWage,
+                           int wheat, int ore, int coal) {
+        public int workers() { return population * participation / 100; }
+    }
     public static final java.util.List<District> REGIONS = java.util.List.of(
-            new District(STAFF, DEMAND, WEALTH, 100, 30, ORE_DEPOSIT, COAL_DEPOSIT),
-            new District(250, 8, 15000, 85, 24, 9000, 5400),
-            new District(500, 16, 35000, 115, 36, 1800, 1200));
+            new District(800, 50, DEMAND, WEALTH, 15, 30, ORE_DEPOSIT, COAL_DEPOSIT),
+            new District(500, 50, 8, 15000, 13, 24, 9000, 5400),
+            new District(1000, 50, 16, 35000, 17, 36, 1800, 1200));
+    public enum Wage {
+        MINIMUM(80), LOW(90), STANDARD(100), HIGH(110), TOP(120);
+        public final int percent;
+        Wage(int percent) { this.percent = percent; }
+        public long rate(long base) { return Math.max(1, (base * percent + 50) / 100); }
+    }
     public static final int MACHINE_LOAD = 10;
     public static final int MAX_SHIPMENTS = 8, EDGE = 128, FREIGHT = 3;
     public static int district(int x, int z) { return x < -EDGE ? 1 : x >= EDGE ? 2 : 0; }

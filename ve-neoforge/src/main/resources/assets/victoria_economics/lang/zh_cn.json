@@ -224,10 +224,19 @@
   "vep.wealth": "居民财富",
   "vep.houseFlow": "工资 / 支出",
   "vep.employment": "用工 / 供给",
-  "vep.payIndex": "工资指数",
-  "vep.labourCost": "所选单线工资",
+  "vep.payIndex": "人均基准/轮",
+  "vep.labourCost": "标准单线工资",
   "vep.resources": "麦产 / 铁煤余量",
   "vep.delivery": "件运费 / 刻",
   "vep.moveFee": "迁移运费",
-  "vep.atCost": "接收方支付原值及运费"
+  "vep.atCost": "接收方支付原值及运费",
+  "vep.PAY": "工资档",
+  "vep.BACK": "返回",
+  "vep.MINIMUM": "极低",
+  "vep.LOW": "较低",
+  "vep.STANDARD": "标准",
+  "vep.HIGH": "较高",
+  "vep.TOP": "极高",
+  "vep.payPlan": "计划上限/空闲",
+  "vep.payCost": "满计划工资/轮"
 }

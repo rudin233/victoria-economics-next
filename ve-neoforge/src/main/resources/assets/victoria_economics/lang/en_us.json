@@ -224,10 +224,19 @@
   "vep.wealth": "Savings",
   "vep.houseFlow": "Pay / spend",
   "vep.employment": "Jobs / supply",
-  "vep.payIndex": "Wage index",
-  "vep.labourCost": "Pay per line",
+  "vep.payIndex": "Base / round",
+  "vep.labourCost": "Base per line",
   "vep.resources": "Yield / ore / coal",
   "vep.delivery": "Fee / ticks",
   "vep.moveFee": "Move fee",
-  "vep.atCost": "Buyer pays cost + freight"
+  "vep.atCost": "Buyer pays cost + freight",
+  "vep.PAY": "Wages",
+  "vep.BACK": "Back",
+  "vep.MINIMUM": "Lowest",
+  "vep.LOW": "Low",
+  "vep.STANDARD": "Normal",
+  "vep.HIGH": "High",
+  "vep.TOP": "Highest",
+  "vep.payPlan": "Max jobs / free",
+  "vep.payCost": "Max payroll"
 }

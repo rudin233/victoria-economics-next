@@ -85,7 +85,8 @@ final class Production {
         Demand bread = consume(tx, r, sellers, Tier.BASIC, wages, wealth);
         long spent = bread.spent();
         int free = (sites == null ? POPULATION : def.workers()) - employed(r.district());
-        for (Company f : firms) {
+        Rates rates = Labour.update(store, r.district(), tx.at().tick());
+        for (Company f : sites == null ? firms : Labour.priority(firms, rates, tx.at().tick())) {
             boolean suspended = store.active(f.actor).isPresent();
             var assets = machines.stream().filter(m -> m.company() == f.number).toList();
             if (suspended) continue;
@@ -99,7 +100,7 @@ final class Production {
             else if (lines == 0) f.reason("At target");
             int used = 0;
             while (lines > 0 && used == 0) {
-                used = start(tx, f, sellers, r.residents(), free, lines--);
+                used = start(tx, f, sellers, r.residents(), free, lines--, rates);
             }
 
             free -= used;
@@ -155,14 +156,14 @@ final class Production {
         return b.payroll();
     }
 
-    private int start(Execution tx, Company firm, java.util.List<Company> sellers, UUID residents, int free, int lines) {
+    private int start(Execution tx, Company firm, java.util.List<Company> sellers, UUID residents, int free, int lines, Rates rates) {
         if (store.active(firm.actor).isPresent()) return 0;
         if (!firm.plan.running()) return waitFor(firm, "已停产");
         Sector s = firm.sector;
         int workers = s.workers * lines, input = s.input * lines, output = s.output * lines;
         var district = REGIONS.get(firm.district);
         if (s == FARM) output = district.wheat() * lines;
-        long payroll = s.payroll * lines * district.wagePercent() / 100;
+        long payroll = sites == null ? s.payroll * lines : Labour.rate(firm, rates) * workers;
         if (!eligible(firm, residents)) return waitFor(firm, "主体或资产受限");
         if (free < workers) return waitFor(firm, "劳动力不足");
         // Includes holds on incoming goods. Shipment placement also accounts for this batch.
@@ -389,7 +390,7 @@ final class Production {
                     continue;
                 }
                 long cash = money.account(buyer.actor).available() - buyer.policy.cash()
-                        - buyer.sector.payroll * lines * REGIONS.get(buyer.district).wagePercent() / 100;
+                        - Labour.rate(buyer, store.rates(buyer.district)) * buyer.sector.workers * lines;
                 units = Math.min(units, cash / landed);
                 if (units <= 0 || store.cargo().stream().filter(x -> x.buyer() == buyer.number).count() >= MAX_SHIPMENTS) break;
                 ship(tx, supplier, buyer, units, buyer.plan.ceiling(), treasury);

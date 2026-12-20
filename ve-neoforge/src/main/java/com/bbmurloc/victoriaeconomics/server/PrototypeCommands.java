@@ -46,13 +46,22 @@ final class PrototypeCommands {
         var root = Commands.literal("vep").executes(ctx -> {
             ctx.getSource().sendSuccess(() -> Component.literal("""
                     §6VE 0.16 | §f/vep ui §7经济管理 (V)
-                    §f/vep init §7服主建场景   §f/vep status §7资金与就业
+                    §f/vep wage 企业号 1-5\n                    §f/vep init §7服主建场景   §f/vep status §7资金与就业
                     §f/vep join §7领取一次性测试资本（登录自动尝试）
                     §f/vep farm show §7农场   §f/vep bakery show §7面包厂
                     §7企业子命令 start / stop / price 单价 / raise / invest
                     §7dividend 每股金额 流水号 · 面包厂另有 limit 限价 / buy 最高单价 流水号"""), false);
             return 1;
         });
+        root.then(Commands.literal("wage")
+                .then(Commands.argument("firm", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,FIRMS))
+                .then(Commands.argument("level", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,5))
+                .executes(ctx -> {
+                    int firm = ctx.getArgument("firm", Integer.class);
+                    int level = ctx.getArgument("level", Integer.class);
+                    UUID request = UUID.randomUUID();
+                    return submit(ctx,(p,tx,player) -> p.wage(tx,player,firm,level,request));
+                }))));
         root.then(Commands.literal("ui").executes(ctx -> {
             var source = ctx.getSource();
             var player = source.getPlayerOrException();

@@ -48,6 +48,7 @@ public interface PrototypeRepository extends Governance.Port {
         public final String name;
         public final int district;
         public ProductionPolicy policy = ProductionPolicy.DEFAULT;
+        public Scenario.Wage wage = Scenario.Wage.STANDARD;
         public long fuelCost;
         public boolean listed;
         public int round;
@@ -140,5 +141,14 @@ public interface PrototypeRepository extends Governance.Port {
         return machines().stream().filter(m -> m.company() == firm).count()
                 + cargo().stream().filter(x -> x.buyer() == firm && x.good().equals(Scenario.TOOL)).count() < Scenario.MACHINES;
     }
+
+
+    record Rates(long day, long base, long commercial, long local, long anchor) {}
+    Rates rates(int district);
+    void rates(int district, Rates rates);
+    record Sample(long payroll, long hours) {
+        public long mean() { return hours == 0 ? 0 : (payroll + hours / 2) / hours; }
+    }
+    Sample sample(int district, long start, long end, boolean local);
 
 }

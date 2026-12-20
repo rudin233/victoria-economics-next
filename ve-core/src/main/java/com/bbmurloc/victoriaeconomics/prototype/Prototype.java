@@ -564,4 +564,10 @@ public final class Prototype {
         }
     }
 
+
+    public int localEmployment(int district) {
+        return store.companies().stream().filter(f -> f.local() && f.district == district)
+                .mapToInt(f -> store.active(f.actor).map(Batch::workers).orElse(0)).sum();
+    }
+
 }

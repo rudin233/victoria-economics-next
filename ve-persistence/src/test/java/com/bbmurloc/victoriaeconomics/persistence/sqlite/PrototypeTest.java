@@ -106,8 +106,25 @@ class PrototypeTest {
                 assertThat(funds.reconciled()).isTrue();
                 assertThat(inventory.reconciled()).isTrue();
                 assertThat(new SqliteAccounting(db).supply().total()).isEqualTo(integrated ? supply() : SUPPLY);
+                if (integrated) for (var stats : game.indicators()) {
+                    var area = stats.local();
+                    assertThat(stats.employed()).isBetween(0,REGIONS.get(area.district()).workers());
+                    var history = game.demand().stream().filter(x -> x.district() == area.district()).toList();
+                    if (history.isEmpty()) continue;
+                    long left = budget(area.income(),stats.savings()+area.spending()-area.income());
+                    for (var demand : history) {
+                        assertThat(demand.need()).isEqualTo(demand.tier().need(REGIONS.get(area.district())));
+                        assertThat(demand.budget()).isEqualTo(left);
+                        left -= demand.spent();
+                    }
+                    assertThat(left).isGreaterThanOrEqualTo(0);
+                }
                 for (var company : game.companies()) {
                     var r = game.report(tx, alice, company.number);
+                    var operations = game.operations(company.number,-1);
+                    assertThat(operations.profit()).isEqualTo(company.costs().profit());
+                    assertThat(operations.cashFlow()).isEqualTo(company.costs().operatingCash());
+                    assertThat(operations.change()).isEqualTo(game.available(company,company.sector.good));
                     long fixed = game.machines().stream().filter(m -> m.company() == company.number)
                             .mapToLong(m -> m.cost()).sum();
                     long pendingFixed = game.cargo().stream().filter(m -> m.buyer() == company.number && m.good().equals(TOOL))
@@ -749,8 +766,8 @@ class PrototypeTest {
                 assertThat(heat.unmet()).isZero();
                 assertThat(w.game.market(tx, alice).residents()).isEqualTo(WEALTH / 2 + 300 - heat.spent());
                 assertThat(w.game.demand()).allSatisfy(x -> assertThat(x.spent()).isBetween(0L, x.budget()));
-                assertThat(Tier.DURABLE.budget(0, 9000)).isZero();
-                assertThat(Tier.BASIC.budget(0, 9000)).isPositive();
+                assertThat(budget(1,9)).isZero();
+                assertThat(budget(0,2370)).isEqualTo(237);
                 return true;
             });
         }
@@ -778,6 +795,11 @@ class PrototypeTest {
             w.tick(160 * PERIOD);
             int health = w.call(tx -> w.game.machines().getFirst().health());
             assertThat(health).isEqualTo(25);
+            w.call(tx -> w.game.act(tx,bob,f,START,0,UUID.randomUUID()));
+            w.tick(3 * PERIOD);
+            assertThat(w.call(tx -> w.game.report(tx,bob,f)).batch()).isNull();
+            w.tick(PERIOD);
+            assertThat(w.call(tx -> w.game.report(tx,bob,f)).batch()).isNotNull();
         }
     }
 
@@ -976,7 +998,7 @@ class PrototypeTest {
             w.tick(PERIOD);
             assertThat(w.status().region().income()).isEqualTo(960);
             assertThat(w.status().region().purchased()).isEqualTo(5);
-            assertThat(w.status().residents()).isEqualTo(10140);
+            assertThat(w.status().residents()).isEqualTo(10480);
         }
     }
 
@@ -1006,6 +1028,77 @@ class PrototypeTest {
             for (int f : new int[]{3,4}) w.call(tx -> w.game.act(tx,bob,f,STOP,0,UUID.randomUUID()));
             w.tick(PERIOD);
             assertThat(w.call(tx -> w.game.report(tx,bob,91)).batch().workers()).isEqualTo(60);
+        }
+    }
+
+
+    @Test void stalledBudgetNeverAccumulatesEvenAcrossRestart() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            w.init();
+            w.act(FARM,START,0);
+            w.act(BAKERY,START,0);
+            w.act(BAKERY,PRICE,MAX_QUOTE);
+            w.tick(4*PERIOD);
+            w.act(FARM,STOP,0);
+            w.act(BAKERY,STOP,0);
+            w.tick(PERIOD);
+            assertThat(w.status().residents()).isEqualTo(15400);
+            // Each price buys exactly one loaf under the 10% wealth ceiling.
+            for (long price : new long[]{1376,1253,1141,1039,946,862,785,714,651,592,540,491,448,407,371,338,308,280,255,233}) {
+                w.act(BAKERY,PRICE,price);
+                w.tick(PERIOD);
+            }
+            w.act(BAKERY,PRICE,260);
+            w.tick(3 * PERIOD);
+            assertThat(w.status().residents()).isEqualTo(2370);
+        }
+        try (var w = new World()) {
+            w.tick(2 * PERIOD);
+            assertThat(w.status().residents()).isEqualTo(2370);
+            assertThat(w.firm(BAKERY).bread()).isEqualTo(10);
+            w.act(BAKERY,PRICE,237);
+            w.tick(PERIOD);
+            assertThat(w.firm(BAKERY).bread()).isEqualTo(9);
+        }
+    }
+
+
+    @Test void residentCapitalCannotBeWithdrawnAndFailedChangesDoNotSurvive() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            assertThatThrownBy(() -> w.call(tx -> {
+                w.game.initialize(tx,alice,true);
+                throw new IllegalStateException("rollback resident ownership");
+            })).hasCauseInstanceOf(IllegalStateException.class);
+            w.live();
+            var r = w.call(tx -> w.game.report(tx,alice,91));
+            assertThatThrownBy(() -> w.call(tx -> {
+                w.funds.transfer(tx,alice,r.firm().actor,r.mine().owner(),100,UUID.randomUUID());
+                return true;
+            })).hasCauseInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> w.call(tx -> {
+                w.game.wage(tx,alice,1,5,UUID.randomUUID());
+                throw new IllegalStateException("rollback wage");
+            })).hasCauseInstanceOf(IllegalStateException.class);
+            assertThat(w.firm(FARM).firm().wage).isEqualTo(Wage.STANDARD);
+            w.reconcile();
+        }
+    }
+
+    @Test void unsoldOutputCreatesNoWageReferenceOrOverdraft() throws Exception {
+        integrated = true;
+        try (var w = new World()) {
+            w.live();
+            w.call(tx -> w.db.currentWrite().update("UPDATE p01_company SET quote=? WHERE number=92",MAX_QUOTE));
+            w.tick(BALLOT_PERIOD);
+            var r = w.call(tx -> w.game.report(tx,alice,92));
+            assertThat(r.firm().costs().revenue()).isZero();
+            assertThat(r.bread()).isEqualTo(10);
+            assertThat(r.firm().localRate).isZero();
+            assertThat(r.cash().reserved()).isZero();
+            w.tick(PERIOD);
+            assertThat(w.call(tx -> w.game.report(tx,alice,92)).batch()).isNull();
         }
     }
 

@@ -51,6 +51,13 @@ class EconomyFormTest {
                         "refresh|3|0.40|1|River|" + UUID.randomUUID(), null, 2, null))
                         .get(10, TimeUnit.SECONDS).result();
                 assertThat(publicView).contains("goods|FARM|", "regions|zone0|", "regions|zone1|", "regions|zone2|", "regions|ve:wheat|— ×0 / — ×0").doesNotContain("finance|", "company|", "policy|", "equity|holder|");
+                String readOnly = clock.submit(tx -> EconomyForm.apply(game, tx, founder,
+                        "refresh|91|0|1|x|" + UUID.randomUUID(), null, 0, null)).get(10,TimeUnit.SECONDS).result();
+                assertThat(readOnly).contains("*|resident|100%", "*|efficiency|50%").doesNotContain("equity|","policy|");
+                for (String invalid : java.util.List.of("TOP|91","WAGE|3","MINIMUM|3","RAISE|91"))
+                    assertThatThrownBy(() -> clock.submit(tx -> EconomyForm.apply(game, tx, founder,
+                            invalid+"|55|999|x|" + UUID.randomUUID(), null,0,null)).get(10,TimeUnit.SECONDS))
+                            .hasCauseInstanceOf(IllegalArgumentException.class);
                 String strategy = clock.submit(tx -> EconomyForm.apply(game, tx, player,
                         "IMPORT|3|0.40|1|River|" + UUID.randomUUID(), null, 2, null))
                         .get(10, TimeUnit.SECONDS).result();

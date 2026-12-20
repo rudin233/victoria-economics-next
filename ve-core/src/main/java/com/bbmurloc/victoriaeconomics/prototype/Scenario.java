@@ -37,7 +37,7 @@ public final class Scenario {
         public long rate(long base) { return Math.max(1, (base * percent + 50) / 100); }
     }
     public static final int LOCAL_START = 91, LOCAL_PERCENT = 25;
-    public static final int FARM_PRICE = 40, BREAD_PRICE = 260, FARM_RATE = 8, BAKERY_RATE = 12;
+    public static final int FARM_PRICE = 32, BREAD_PRICE = 192, FARM_RATE = 8, BAKERY_RATE = 12;
     public static final int MACHINE_LOAD = 10;
     public static final int MAX_SHIPMENTS = 8, EDGE = 128, FREIGHT = 3;
     public static int district(int x, int z) { return x < -EDGE ? 1 : x >= EDGE ? 2 : 0; }
@@ -49,22 +49,18 @@ public final class Scenario {
 
     // Per round. One basic ration, heating fuel and occasional fittings for household use.
     public enum Tier {
-        BASIC(Sector.BAKERY, 1, INCOME_PERCENT, WEALTH_PERCENT, 0),
-        COMFORT(Sector.PIT, 3, 12, 2, 2_000),
-        DURABLE(Sector.MILL, 8, 4, 1, 10_000);
+        BASIC(Sector.BAKERY,1), COMFORT(Sector.PIT,3), DURABLE(Sector.MILL,8);
         public final Sector supplier;
-        private final int divisor, incomeRate, wealthRate, threshold;
-        Tier(Sector supplier, int divisor, int incomeRate, int wealthRate, int threshold) {
+        private final int divisor;
+        Tier(Sector supplier, int divisor) {
             this.supplier = supplier;
             this.divisor = divisor;
-            this.incomeRate = incomeRate;
-            this.wealthRate = wealthRate;
-            this.threshold = threshold;
         }
         public int need(District district) { return district.demand() / divisor; }
-        public long budget(long wages, long savings) {
-            return (wages * incomeRate + Math.max(0, savings - threshold) * wealthRate) / 100;
-        }
+    }
+
+    public static long budget(long wages, long opening) {
+        return Math.min(wages + opening, wages * INCOME_PERCENT / 100 + opening * WEALTH_PERCENT / 100);
     }
 
     public enum Sector {

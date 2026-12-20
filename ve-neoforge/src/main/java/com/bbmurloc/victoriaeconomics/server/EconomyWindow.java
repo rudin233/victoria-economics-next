@@ -160,6 +160,14 @@ public final class EconomyWindow {
         var heading = row(15);
         heading.addChild(new Label().setValue(Component.empty().append("§6").append(tr(PAGES[page]))));
         rows.addScrollViewChild(heading);
+        if (data.contains("\n*|resident|")) {
+            for (int i = 1; i < lines.length; i++) {
+                String[] cells = lines[i].split("\\|",3);
+                if (cells.length == 3) field(tr(cells[1]).getString(),
+                        cells[1].equals("plan") ? message(cells[2]).getString() : cells[2]);
+            }
+            return;
+        }
         wrap(rows, tr("guide." + PAGES[page]).getString(), "", column);
         for (int i = 1; i < lines.length; i++) {
             String[] cells = lines[i].split("\\|", 3);
@@ -178,7 +186,7 @@ public final class EconomyWindow {
             field(title, value);
         }
         wrap(rows, tr("hint." + PAGES[page]).getString(), "§e", column);
-        if (data.contains("\n*|resident|")) return;
+
         int index = 0;
         UIElement bar = null;
         for (String name : (payroll ? "MINIMUM LOW STANDARD HIGH TOP BACK" : ACTIONS[page]).split(" ")) {

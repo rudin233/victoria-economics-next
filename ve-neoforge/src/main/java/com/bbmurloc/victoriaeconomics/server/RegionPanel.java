@@ -21,16 +21,24 @@ final class RegionPanel {
             var area = REGIONS.get(id);
             int hops = distance(firm.district, id);
             row(out, "zone" + id, "────────");
+            var rates = game.rates(id);
+            int residentJobs = game.localEmployment(id);
+            row(out,"population",area.population() + " / " + area.workers());
+            row(out,"jobSplit",(stats.employed()-residentJobs) + " / " + residentJobs + " / " + (area.workers()-stats.employed()));
+            row(out,"paidMean",mean(rates.commercial()) + " / " + mean(rates.local()));
+            row(out,"anchor", coins(rates.anchor()));
+            row(out,"residentIds","#" + (LOCAL_START+2*id) + " / #" + (LOCAL_START+2*id+1));
             row(out, "wealth", coins(stats.savings()));
             row(out, "houseFlow", coins(local.income()) + " / " + coins(local.spending()));
-            row(out, "employment", stats.employed() + " / " + area.workers());
+            demand.stream().filter(x -> x.district()==id && x.tier()==Tier.BASIC).findFirst().ifPresent(x ->
+                    row(out,"window",coins(x.budget()) + " / " + coins(x.budget()-local.spending())));
             row(out, "payIndex", coins(game.rates(id).base()));
             row(out, "labourCost", coins(firm.sector.workers * game.rates(id).base()));
             row(out, "resources", area.wheat() + " / " + stats.ore() + " / " + stats.coal());
             row(out, "delivery", coins(hops * FREIGHT) + " / " + hops * PERIOD);
             row(out, "moveFee", coins(hops * FREIGHT * MACHINE_LOAD));
             for (var d : demand) if (d.district() == id)
-                row(out, d.tier().name(), d.bought() + " / " + d.need() + " · " + coins(d.budget()));
+                row(out, d.tier().name(), d.bought() + " / " + d.need() + " · " + d.fulfillment() + " · " + coins(d.spent()));
             for (var sector : Sector.values()) {
                 long low = Long.MAX_VALUE, quantity = 0;
                 for (var f : companies) if (f.district == id && f.sector == sector) {
@@ -49,4 +57,7 @@ final class RegionPanel {
     private static void row(StringBuilder out, String label, String value) {
         out.append("\nregions|").append(label).append("|").append(value);
     }
+
+    private static String mean(long rate) { return rate == 0 ? "—" : coins(rate); }
+
 }

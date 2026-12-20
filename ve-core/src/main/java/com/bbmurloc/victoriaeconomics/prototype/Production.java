@@ -84,7 +84,7 @@ final class Production {
         }
         var sellers = ProductionPolicy.offers(firms.stream()
                 .filter(x -> available(x.actor,x.sector.good) > 0).toList(), tx.at().tick());
-        Demand bread = consume(tx, r, sellers, Tier.BASIC, wages, wealth);
+        Demand bread = consume(tx, r, sellers, Tier.BASIC, budget(wages,wealth));
         long spent = bread.spent();
         int free = (sites == null ? POPULATION : def.workers()) - employed(r.district());
 
@@ -110,14 +110,17 @@ final class Production {
                     f.number <= 2 || f.local() ? 1 : assets.stream().filter(m -> m.site() != null).count()));
             for (Machine m : assets) {
                 boolean working = ready.contains(m) && ready.indexOf(m) < used / f.sector.workers;
-                int credit = valid(m.site()) ? Math.min(100, m.credit() + m.health() - (working ? 100 : 0)) : 0;
+                int credit = m.credit();
+                if (!valid(m.site()) || m.health() == 0) credit = 0;
+                else if (working) credit += m.health() - 100;
+                else if (f.plan.running() && credit + m.health() < 100) credit += m.health();
                 store.save(new Machine(m.id(), f.number, m.site(), m.cost(), m.idle(), m.health(), credit, working));
             }
         }
         // Essential food clears before industrial inputs. Optional purchases use only remaining goods and cash.
         if (sites != null) {
             for (var tier : Tier.values()) if (tier != Tier.BASIC)
-                spent += consume(tx, r, sellers, tier, wages, wealth).spent();
+                spent += consume(tx, r, sellers, tier, bread.budget() - spent).spent();
         }
         firms.forEach(store::save);
         return new Local(r.district(), r.residents(), wages, bread.bought(), spent);
@@ -161,6 +164,8 @@ final class Production {
 
     private int start(Execution tx, Company firm, java.util.List<Company> sellers, UUID residents, int free, int lines, Rates rates) {
         if (store.active(firm.actor).isPresent()) return 0;
+        if (sites != null && !firm.local() && store.mandates(firm.actor).stream()
+                .noneMatch(g -> g.permission() == Permission.MANAGE_PRODUCTION)) return waitFor(firm,"No manager");
         if (!firm.plan.running()) return waitFor(firm, "已停产");
         Sector s = firm.sector;
         int workers = s.workers * lines, input = s.input * lines / (firm.local() ? 2 : 1), output = firm.output() * lines;
@@ -348,9 +353,9 @@ final class Production {
         tx.recordIntent("p06/delivery/" + shipment.id(), buyer.actor.toString());
     }
 
-    private Demand consume(Execution tx, Local r, java.util.List<Company> sellers, Tier tier, long wages, long wealth) {
+    private Demand consume(Execution tx, Local r, java.util.List<Company> sellers, Tier tier, long remaining) {
         long need = tier.need(REGIONS.get(r.district()));
-        long budget = Math.min(money.account(r.residents()).available(), tier.budget(wages, wealth));
+        long budget = Math.min(money.account(r.residents()).available(), remaining);
         long bought = 0, spent = 0;
         for (Company seller : sellers) {
             if (seller.sector != tier.supplier || !canTrade(seller, r.residents(), HOUSEHOLDS)) continue;
@@ -371,7 +376,7 @@ final class Production {
 
     /** Optional fallback after local clearing. Replenish only uncovered inputs, including lots already in transit. */
     private void replenish(Execution tx, Company buyer, java.util.List<Company> all, UUID treasury) {
-        if (buyer.plan.reason().equals("At target") || buyer.plan.reason().equals("成品仓满")) return;
+        if (buyer.plan.reason().equals("No manager") || buyer.plan.reason().equals("At target") || buyer.plan.reason().equals("成品仓满")) return;
         int lines = buyer.number <= 2 ? 1 : (int) store.machines().stream()
                 .filter(m -> m.company() == buyer.number && valid(m.site()) && m.health() > 0).count();
         lines = buyer.policy.scale(lines, buyer.sector.output, stock.position(key(buyer.actor, buyer.sector.good)).total()

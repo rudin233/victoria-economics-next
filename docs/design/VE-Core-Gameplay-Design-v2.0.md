@@ -1,5 +1,7 @@
 # Victoria Economics Next — 核心游戏设计 V2.0
 
+> [0.13～0.16 基础经济专项](VE-Economic-Foundation-016.md)更新原型闲置、招聘、本地固定权益和消费窗口规则。
+
 - 日期：2026-12-17
 - **正式玩法规范**。负责人已逐轮确认 FIN-01～120。§5 逐字保留[输入原文](../research/finance-redesign/VE-Core-Gameplay-Design-v2.0.md)，范围限定与编号一并保留。适用范围按 F0-D01～08 执行。
 - [EXP 历史全文](../research/finance-redesign/VE-Core-Gameplay-Design-v1.0.md) · [总体规范](VE-Server-Design-v2.0.md) · [决策表](F0-A-decisions.md) · [路线图](../development/VE-Development-Roadmap-v2.0.md)

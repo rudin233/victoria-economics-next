@@ -111,7 +111,9 @@ final class EconomyForm {
         extra.append("\ncompany|payIndex|").append(coins(game.rates(f.district).base()))
                 .append("\ncompany|").append(f.wage).append("|").append(coins(game.rate(f)))
                 .append("\ncompany|payPlan|").append(planned).append(" / ").append(spare)
-                .append("\ncompany|payCost|").append(coins(game.rate(f) * planned));
+                .append("\ncompany|payCost|").append(coins(game.rate(f) * planned))
+                .append("\ncompany|payDelta|").append(coins((game.rate(f)-game.rates(f.district).base())*planned))
+                .append("\ncompany|gap|").append(Math.max(0,planned-spare-(r.batch()==null ? 0 : r.batch().workers())));
         long day = com.bbmurloc.victoriaeconomics.prototype.Operations.day(m.tick());
         statistics(extra, "allTime", game.operations(number, -1));
         statistics(extra, "today", game.operations(number, day));
@@ -146,11 +148,6 @@ final class EconomyForm {
             extra.append("\ngoods|zone").append(local.district()).append("|")
                     .append(latest.isEmpty() ? "—" : coins(latest.getFirst().price()))
                     .append(" · ").append(stats.ore()).append("/").append(stats.coal());
-        }
-        for (var demand : game.demand()) {
-            extra.append("\noverview|").append(demand.tier()).append("|R").append(demand.district())
-                    .append(" · ").append(demand.fulfillment()).append(" / ").append(demand.unmet())
-                    .append(" / ").append(coins(demand.spent()));
         }
         for (var cargo : game.cargo()) if (cargo.buyer() == number)
             extra.append("\ngoods|cargo|").append(cargo.good()).append(" ×").append(cargo.quantity())

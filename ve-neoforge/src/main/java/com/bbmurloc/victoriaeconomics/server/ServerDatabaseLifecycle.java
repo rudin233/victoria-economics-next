@@ -44,17 +44,17 @@ public final class ServerDatabaseLifecycle {
         }
         var path = event.getServer().getWorldPath(LevelResource.ROOT)
                 .resolve("victoria_economics").resolve("ve-economy.sqlite");
-        prototype = "0.12".equals(System.getProperty("ve.prototype"));
+        prototype = "0.16".equals(System.getProperty("ve.prototype"));
         if (!prototype && System.getProperty("ve.prototype") != null) {
             throw new IllegalStateException("Unsupported prototype. Keep archived worlds with their matching JAR.");
         }
         if (prototype && (!PrototypeCommands.allowsSession(event.getServer())
-                || !"ve-prototype-012".equals(path.toAbsolutePath().normalize().getParent().getParent().getFileName().toString())
+                || !"ve-prototype-016".equals(path.toAbsolutePath().normalize().getParent().getParent().getFileName().toString())
                 || Boolean.getBoolean("ve.m1.items.acceptance")
                 || System.getProperty("ve.m1.bootstrap.key") != null
                 || System.getProperty("ve.m1.bootstrap.publicSource") != null
                 || System.getProperty("ve.m1.bootstrap.minor") != null)) {
-            throw new IllegalStateException("Prototype 0.12 needs isolated ve-prototype-012 and no M1 overrides. "
+            throw new IllegalStateException("Prototype 0.16 needs isolated ve-prototype-016 and no M1 overrides. "
                     + "Local offline tests require server-ip=127.0.0.1 or ::1 and white-list=true.");
         }
         database = prototype ? SqliteDatabase.openPrototype(path) : SqliteDatabase.open(path);
@@ -104,8 +104,8 @@ public final class ServerDatabaseLifecycle {
 
     @SubscribeEvent
     public static void registerDiagnostics(RegisterCommandsEvent event) {
-        if (!"0.12".equals(System.getProperty("ve.prototype"))) M1Commands.register(event.getDispatcher());
-        if ("0.12".equals(System.getProperty("ve.prototype"))) PrototypeCommands.register(event.getDispatcher());
+        if (!"0.16".equals(System.getProperty("ve.prototype"))) M1Commands.register(event.getDispatcher());
+        if ("0.16".equals(System.getProperty("ve.prototype"))) PrototypeCommands.register(event.getDispatcher());
         PlayerItemCommands.register(event.getDispatcher());
         event.getDispatcher().register(Commands.literal("ve_time_status")
                 .requires(source -> source.hasPermission(2))

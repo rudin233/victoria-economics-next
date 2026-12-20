@@ -1,5 +1,7 @@
 # Victoria Economics 设计索引
 
+> [现行基础经济专项](../design/VE-Economic-Foundation-016.md)优先。0.13 起停止闲置衰退，原条文及数据保留追踪。
+
 ## 玩法创意探索
 
 [已确认的六项原则与探索流程](VE-Gameplay-Mechanics-Design-Principles.md) · [十项候选与经济研究问题](../research/gameplay/Mechanics-Backlog.md) · [长期设计参考](../research/gameplay/References.md) · [0.12 归档及未验收项](../development/Prototype-Progress.md)

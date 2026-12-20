@@ -88,14 +88,7 @@ final class Production {
         for (Company f : firms) {
             boolean suspended = store.active(f.actor).isPresent();
             var assets = machines.stream().filter(m -> m.company() == f.number).toList();
-            if (suspended) {
-                // A restricted actor cannot settle until cleared. Its equipment still ages.
-                for (Machine m : assets) {
-                    int idle = Math.incrementExact(m.idle());
-                    store.save(new Machine(m.id(), f.number, m.site(), m.cost(), idle, IDLE.health(m.health(), idle, false), 0, m.working()));
-                }
-                continue;
-            }
+            if (suspended) continue;
             var ready = assets.stream().filter(m -> m.health() > 0 && valid(m.site()) && m.credit() + m.health() >= 100).toList();
             int possible = f.number <= 2 ? 1 : ready.size();
             int output = f.sector == FARM ? def.wheat() : f.sector.output;
@@ -114,10 +107,8 @@ final class Production {
                     f.number <= 2 ? 1 : assets.stream().filter(m -> m.site() != null).count()));
             for (Machine m : assets) {
                 boolean working = ready.contains(m) && ready.indexOf(m) < used / f.sector.workers;
-                int idle = idleDebt(m.idle(), working);
-                int health = IDLE.health(m.health(), idle, working);
                 int credit = valid(m.site()) ? Math.min(100, m.credit() + m.health() - (working ? 100 : 0)) : 0;
-                store.save(new Machine(m.id(), f.number, m.site(), m.cost(), idle, health, credit, working));
+                store.save(new Machine(m.id(), f.number, m.site(), m.cost(), m.idle(), m.health(), credit, working));
             }
         }
         // Essential food clears before industrial inputs. Optional purchases use only remaining goods and cash.

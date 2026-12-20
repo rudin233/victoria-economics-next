@@ -83,13 +83,13 @@ public final class Prototype {
         }
         store.save(new Region(player, null, false, treasury, residents, tx.at().tick(), 0, 0, 0));
         tx.register(new EconomicSchedule(CYCLE, 1, CYCLE, 1, "plain", tx.at(), new EconomicDuration(PERIOD), 1, 1));
-        tx.recordIntent("p01/init", (integrated ? "Scenario12/" : "Scenario01/") + player + "/" + treasury + "/" + (integrated ? supply() : SUPPLY));
+        tx.recordIntent("p01/init", (integrated ? "Scenario16/" : "Scenario01/") + player + "/" + treasury + "/" + (integrated ? supply() : SUPPLY));
         return "平原区已初始化。两企各投入 200.00，个人余 600.00。用 /vep farm start 启动农场。";
     }
 
     private UUID register(Execution tx, Kind kind, String name) {
         UUID actor = actors.register(tx, SystemUse.REGISTRATION, kind, "p01/" + name,
-                integrated ? "isolated-prototype-0.12" : "isolated-prototype-0.1", UUID.randomUUID()).id();
+                integrated ? "isolated-prototype-0.16" : "isolated-prototype-0.1", UUID.randomUUID()).id();
         money.openOrganization(actor);
         return actor;
     }

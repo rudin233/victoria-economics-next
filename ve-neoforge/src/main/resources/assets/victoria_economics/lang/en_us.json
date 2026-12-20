@@ -238,5 +238,9 @@
   "vep.HIGH": "High",
   "vep.TOP": "Highest",
   "vep.payPlan": "Max jobs / free",
-  "vep.payCost": "Max payroll"
+  "vep.payCost": "Max payroll",
+  "vep.resident": "Resident owned",
+  "vep.efficiency": "Productivity",
+  "vep.localPay": "Local wage",
+  "vep.noProceeds": "Insufficient sales proceeds"
 }

@@ -72,6 +72,17 @@ final class EconomyForm {
         var r = game.report(tx, player, number);
         var f = r.firm();
         var c = f.costs();
+        if (f.local()) {
+            var out = new StringBuilder("*|" + f.sector + "|#" + number + " " + f.name + "\n*|resident|100%");
+            out.append("\n*|efficiency|50%").append("\n*|plan|").append(f.plan().reason())
+                    .append("\n*|employment|").append(r.batch() == null ? 0 : r.batch().workers()).append(" / ").append(f.sector.workers)
+                    .append("\n*|localPay|").append(coins(game.rate(f)))
+                    .append("\n*|available|").append(coins(r.cash().available()))
+                    .append("\n*|reserved|").append(coins(r.cash().reserved()))
+                    .append("\n*|ve:wheat|").append(r.wheat()).append("\n*|ve:bread|").append(r.bread())
+                    .append("\n*|PRICE|").append(coins(f.plan().quote()));
+            return out.toString();
+        }
         StringBuilder extra = new StringBuilder();
         extra.append("\n*|district|").append(f.district).append(" · ").append(district);
         extra.append("\nequity|wallet|").append(coins(m.wallet()))

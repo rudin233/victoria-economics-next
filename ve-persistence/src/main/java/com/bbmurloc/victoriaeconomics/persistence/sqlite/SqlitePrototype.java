@@ -42,6 +42,9 @@ public final class SqlitePrototype extends SqliteGovernance implements Prototype
                 r.getString("name"), r.getInt("district"));
             firm.policy = new ProductionPolicy(ProductionPolicy.Mode.valueOf(r.getString("mode")), r.getInt("lines"),
                     r.getInt("target"), r.getInt("buffer"), r.getLong("cash_floor"), r.getBoolean("imports"));
+            firm.localRate = r.getLong("local_rate");
+            firm.rawFinished = r.getLong("raw_finished");
+            firm.dayDirect = r.getLong("day_direct");
             firm.wage = com.bbmurloc.victoriaeconomics.prototype.Scenario.Wage.values()[r.getInt("wage") - 1];
             firm.listed = r.getBoolean("listed");
             firm.round = r.getInt("issue_round");
@@ -54,8 +57,9 @@ public final class SqlitePrototype extends SqliteGovernance implements Prototype
         var p = f.plan();
         var c = f.costs();
         db().update("""
-                INSERT INTO p01_company VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                INSERT INTO p01_company VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(number) DO UPDATE SET listed=excluded.listed,issue_round=excluded.issue_round,
+                local_rate=excluded.local_rate,raw_finished=excluded.raw_finished,day_direct=excluded.day_direct,
                 wage=excluded.wage,mode=excluded.mode,lines=excluded.lines,target=excluded.target,buffer=excluded.buffer,
                 cash_floor=excluded.cash_floor,imports=excluded.imports,
                 fuel_cost=excluded.fuel_cost,running=excluded.running,quote=excluded.quote,
@@ -64,7 +68,7 @@ public final class SqlitePrototype extends SqliteGovernance implements Prototype
                 cogs=excluded.cogs,wages=excluded.wages,purchases=excluded.purchases
                 """, f.sector.name(), f.number, f.name, f.listed ? 1 : 0, f.round, f.district, f.fuelCost, f.actor.toString(), f.asset, p.running() ? 1 : 0, p.quote(),
                 p.ceiling(), p.offering() ? 1 : 0, f.policy.mode().name(), f.policy.lines(), f.policy.target(), f.policy.reserve(),
-                f.policy.cash(), f.policy.imports() ? 1 : 0, f.wage.ordinal() + 1, p.reason(), c.materials(), c.finished(),
+                f.policy.cash(), f.policy.imports() ? 1 : 0, f.wage.ordinal() + 1, f.localRate, f.rawFinished, f.dayDirect, p.reason(), c.materials(), c.finished(),
                 c.loss(), c.retired(), c.revenue(), c.cogs(), c.wages(), c.purchases());
     }
 

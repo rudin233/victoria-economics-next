@@ -62,10 +62,12 @@ public final class Prototype {
         grant(tx, residents, HOUSEHOLDS, Permission.TRADE_ACCEPT);
         money.post(tx, Posting.INITIAL_WEALTH, treasury, residents, WEALTH, UUID.randomUUID());
         if (integrated) {
+            facilities(tx, residents, 0);
             for (int i = 1; i < REGIONS.size(); i++) {
                 UUID local = register(tx, Kind.POPULATION, "region/" + i);
                 grant(tx, local, HOUSEHOLDS, Permission.TRADE_ACCEPT);
                 money.post(tx, Posting.INITIAL_WEALTH, treasury, local, REGIONS.get(i).wealth(), UUID.randomUUID());
+                facilities(tx, local, i);
                 store.save(new Local(i, local, 0, 0, 0));
             }
         }
@@ -197,7 +199,7 @@ public final class Prototype {
     public String act(Execution tx, UUID player, int number, Action action, long value, UUID request) {
         UUID owner = participant(tx, player);
         actors.requireActive(owner);
-        Company f = store.company(number);
+        Company f = commercial(number);
         actors.requireActive(f.actor);
         if (integrated && (action == Action.RAISE || action == Action.DIVIDEND))
             return govern(tx, player, number, Governance.Motion.valueOf(action.name()), value, null, request);
@@ -303,8 +305,9 @@ public final class Prototype {
         UUID owner = participant(tx, player);
         return Integer.parseInt(ActorService.playerRequest(player, request).apply(tx, "p06/found", () -> {
             var all = store.companies();
-            require(all.size() < FIRMS && all.stream().noneMatch(f -> f.name.equalsIgnoreCase(name)), "Name or capacity");
-            int number = all.size() + 1;
+            int count = (int) all.stream().filter(x -> !x.local()).count();
+            require(count < FIRMS && all.stream().noneMatch(f -> f.name.equalsIgnoreCase(name)), "Name or capacity");
+            int number = count + 1;
             UUID actor = register(tx, Kind.ENTERPRISE, "firm/" + number);
             grant(tx, actor, player, Permission.MANAGE_PRODUCTION);
             grant(tx, actor, player, Permission.ISSUE_SHARES);
@@ -325,7 +328,7 @@ public final class Prototype {
     public String equipment(Execution tx, UUID player, int number, Plant op, int id, Site site, UUID request) {
         require(integrated && number > 2, "Select your own firm");
         participant(tx, player);
-        Company f = store.company(number);
+        Company f = commercial(number);
         actors.authorize(player, f.actor, Permission.MANAGE_PRODUCTION);
         return ActorService.playerRequest(player, request).apply(tx, "p06/equipment", () -> {
             var all = store.machines();
@@ -374,7 +377,7 @@ public final class Prototype {
     public String order(Execution tx, UUID player, int number, int supplier, int quantity, long limit, UUID request) {
         participant(tx, player);
         require(number != supplier && quantity > 0 && limit > 0 && limit <= MAX_QUOTE, "Order terms");
-        Company buyer = store.company(number);
+        Company buyer = commercial(number);
         Company seller = store.company(supplier);
         actors.authorize(player, buyer.actor, Permission.MANAGE_PRODUCTION);
         return ActorService.playerRequest(player, request).apply(tx, "p06/order", () -> {
@@ -426,7 +429,7 @@ public final class Prototype {
                          UUID target, UUID request) {
         require(integrated, "Unavailable");
         UUID owner = participant(tx, player);
-        Company f = store.company(number);
+        Company f = commercial(number);
         actors.requireActive(f.actor);
         return ActorService.playerRequest(player, request).apply(tx, "p12/govern", () -> {
             if (motion == Governance.Motion.APPOINT) {
@@ -447,7 +450,7 @@ public final class Prototype {
                            long quantity, long price, UUID recipient, UUID request) {
         require(integrated, "Unavailable");
         UUID owner = participant(tx, player);
-        Company firm = store.company(number);
+        Company firm = commercial(number);
         if (command != Exchange.Command.CANCEL) actors.requireActive(firm.actor);
         if (command == Exchange.Command.LIST || command == Exchange.Command.APPROVE)
             return govern(tx, player, number, Governance.Motion.valueOf(command.name()), quantity, null, request);
@@ -472,7 +475,7 @@ public final class Prototype {
     public String configure(Execution tx, UUID player, int number, ProductionPolicy.Setting setting, long value, UUID request) {
         require(integrated, "Unavailable");
         participant(tx, player);
-        var f = store.company(number);
+        var f = commercial(number);
         actors.authorize(player, f.actor, Permission.MANAGE_PRODUCTION);
         return ActorService.playerRequest(player, request).apply(tx, "p12/plan", () -> {
             f.policy = f.policy.change(setting, value, f.sector);
@@ -491,7 +494,7 @@ public final class Prototype {
 
     public String relocate(Execution tx, UUID player, int source, int destination, int id, UUID request) {
         UUID owner = participant(tx, player);
-        Company from = store.company(source), to = store.company(destination);
+        Company from = commercial(source), to = commercial(destination);
         int hops = distance(from.district, to.district);
         require(integrated && source > 2 && destination > 2 && hops > 0 && from.sector == to.sector, "Relocation terms");
         for (Company f : List.of(from, to)) {
@@ -526,7 +529,7 @@ public final class Prototype {
     public String wage(Execution tx, UUID player, int number, int level, UUID request) {
         require(integrated && level >= 1 && level <= Wage.values().length, "Wage tier 1-5");
         participant(tx,player);
-        Company f = store.company(number);
+        Company f = commercial(number);
         actors.authorize(player,f.actor,Permission.MANAGE_PRODUCTION);
         return ActorService.playerRequest(player,request).apply(tx,"p16/wage",() -> {
             f.wage = Wage.values()[level-1];
@@ -534,6 +537,31 @@ public final class Prototype {
             tx.recordIntent("p16/wage/" + tx.sequence(),player + "/" + number + "/" + level);
             return "#" + number + " · " + level + " · " + coins(rate(f));
         },number,level);
+    }
+
+
+    private Company commercial(int number) {
+        require(number >= 1 && number <= FIRMS, "Residents only");
+        return store.company(number);
+    }
+
+    private void facilities(Execution tx, UUID owner, int district) {
+        long capital = REGIONS.get(district).wealth() * LOCAL_PERCENT / 100;
+        for (var sector : DEMO) {
+            int number = LOCAL_START + district * 2 + sector.ordinal();
+            UUID actor = register(tx, Kind.ENTERPRISE, "resident/" + number);
+            grant(tx,actor,SALES,Permission.TRADE_OFFER);
+            if (sector == BAKERY) grant(tx,actor,PROCUREMENT,Permission.TRADE_ACCEPT);
+            var f = new Company(sector,actor,"resident/" + number,
+                    new Plan(true,sector == FARM ? FARM_PRICE : BREAD_PRICE,FARM_PRICE,false,"下个周期尝试开工"),
+                    new Costs(0,0,0,0,0,0),number,"R" + district + "·" + sector.label,district);
+            f.localRate = sector == FARM ? FARM_RATE : BAKERY_RATE;
+            f.policy = new ProductionPolicy(ProductionPolicy.Mode.TARGET,1,2 * f.output(),0,0,false);
+            store.save(f);
+            money.post(tx,Posting.LOCAL_CAPITAL,owner,actor,capital,actor);
+            store.issue(tx,actor,new Share(owner,100,capital,0));
+            tx.recordIntent("p16/local/" + number,owner + "/" + actor + "/" + capital);
+        }
     }
 
 }

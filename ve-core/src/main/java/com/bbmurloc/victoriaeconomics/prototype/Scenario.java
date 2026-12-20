@@ -36,6 +36,8 @@ public final class Scenario {
         Wage(int percent) { this.percent = percent; }
         public long rate(long base) { return Math.max(1, (base * percent + 50) / 100); }
     }
+    public static final int LOCAL_START = 91, LOCAL_PERCENT = 25;
+    public static final int FARM_PRICE = 40, BREAD_PRICE = 260, FARM_RATE = 8, BAKERY_RATE = 12;
     public static final int MACHINE_LOAD = 10;
     public static final int MAX_SHIPMENTS = 8, EDGE = 128, FREIGHT = 3;
     public static int district(int x, int z) { return x < -EDGE ? 1 : x >= EDGE ? 2 : 0; }

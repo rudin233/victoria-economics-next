@@ -73,6 +73,7 @@ final class Production {
     private Local cycle(Execution tx, java.util.List<Company> all, Local r) {
         var def = REGIONS.get(r.district());
         var firms = all.stream().filter(f -> f.district == r.district()).toList();
+        Rates rates = Labour.update(store, r.district(), tx.at().tick(), firms);
         var machines = store.machines();
         long wealth = money.account(r.residents()).available();
         long wages = 0;
@@ -81,18 +82,19 @@ final class Production {
                     .allMatch(m -> valid(m.site()));
             wages += finish(tx, f, r.residents(), ready);
         }
-        var sellers = ProductionPolicy.offers(firms, tx.at().tick());
+        var sellers = ProductionPolicy.offers(firms.stream()
+                .filter(x -> available(x.actor,x.sector.good) > 0).toList(), tx.at().tick());
         Demand bread = consume(tx, r, sellers, Tier.BASIC, wages, wealth);
         long spent = bread.spent();
         int free = (sites == null ? POPULATION : def.workers()) - employed(r.district());
-        Rates rates = Labour.update(store, r.district(), tx.at().tick());
+
         for (Company f : sites == null ? firms : Labour.priority(firms, rates, tx.at().tick())) {
             boolean suspended = store.active(f.actor).isPresent();
             var assets = machines.stream().filter(m -> m.company() == f.number).toList();
             if (suspended) continue;
             var ready = assets.stream().filter(m -> m.health() > 0 && valid(m.site()) && m.credit() + m.health() >= 100).toList();
-            int possible = f.number <= 2 ? 1 : ready.size();
-            int output = f.sector == FARM ? def.wheat() : f.sector.output;
+            int possible = f.number <= 2 || f.local() ? 1 : ready.size();
+            int output = f.output();
             int lines = f.policy.scale(possible, output, stock.position(key(f.actor, f.sector.good)).total());
             if (!f.plan.running()) f.reason("已停产");
             else if (possible == 0) f.reason(assets.stream().anyMatch(m -> m.site() != null &&
@@ -105,7 +107,7 @@ final class Production {
 
             free -= used;
             store.observe(f.number, tx.at().tick(), Operations.capacity(used / f.sector.workers,
-                    f.number <= 2 ? 1 : assets.stream().filter(m -> m.site() != null).count()));
+                    f.number <= 2 || f.local() ? 1 : assets.stream().filter(m -> m.site() != null).count()));
             for (Machine m : assets) {
                 boolean working = ready.contains(m) && ready.indexOf(m) < used / f.sector.workers;
                 int credit = valid(m.site()) ? Math.min(100, m.credit() + m.health() - (working ? 100 : 0)) : 0;
@@ -146,6 +148,7 @@ final class Production {
             tx.recordIntent("p12/abort/" + b.id(), firm.actor + "/" + b.inputCost() + "/" + b.payroll());
             return b.payroll();
         }
+        if (firm.local()) firm.rawFinished = addExact(firm.rawFinished,b.inputCost());
         stock.produce(tx, key(firm.actor, firm.sector.good), b.output(), b.id());
         var c = firm.costs;
         firm.costs = new Costs(c.materials(), addExact(c.finished(), addExact(b.inputCost(), b.payroll())),
@@ -160,10 +163,11 @@ final class Production {
         if (store.active(firm.actor).isPresent()) return 0;
         if (!firm.plan.running()) return waitFor(firm, "已停产");
         Sector s = firm.sector;
-        int workers = s.workers * lines, input = s.input * lines, output = s.output * lines;
+        int workers = s.workers * lines, input = s.input * lines / (firm.local() ? 2 : 1), output = firm.output() * lines;
         var district = REGIONS.get(firm.district);
-        if (s == FARM) output = district.wheat() * lines;
+
         long payroll = sites == null ? s.payroll * lines : Labour.rate(firm, rates) * workers;
+        if (payroll == 0) return waitFor(firm, "No proceeds");
         if (!eligible(firm, residents)) return waitFor(firm, "主体或资产受限");
         if (free < workers) return waitFor(firm, "劳动力不足");
         // Includes holds on incoming goods. Shipment placement also accounts for this batch.
@@ -272,6 +276,11 @@ final class Production {
         var c = seller.costs;
         if (available(seller.actor, good) < quantity) throw new IllegalArgumentException("Insufficient stock");
         long cost = allocate(c.finished(), available(seller.actor, good), quantity);
+        if (seller.local()) {
+            long direct = allocate(seller.rawFinished, available(seller.actor, good), quantity);
+            seller.rawFinished -= direct;
+            seller.dayDirect = addExact(seller.dayDirect,direct);
+        }
         var offer = market.offer(tx, SALES, seller.actor, buyer, good, quantity, new Money(amount), UUID.randomUUID());
         UUID settlement = market.accept(tx, agent, buyer, offer.id(), UUID.randomUUID());
         seller.costs = new Costs(c.materials(), c.finished() - cost, addExact(c.revenue(), amount),

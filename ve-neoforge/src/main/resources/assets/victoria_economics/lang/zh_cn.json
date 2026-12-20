@@ -238,5 +238,9 @@
   "vep.HIGH": "较高",
   "vep.TOP": "极高",
   "vep.payPlan": "计划上限/空闲",
-  "vep.payCost": "满计划工资/轮"
+  "vep.payCost": "满计划工资/轮",
+  "vep.resident": "居民独资只读",
+  "vep.efficiency": "相对产率",
+  "vep.localPay": "本地报价/人",
+  "vep.noProceeds": "已售净额不足支付工资"
 }

@@ -178,6 +178,7 @@ public final class EconomyWindow {
             field(title, value);
         }
         wrap(rows, tr("hint." + PAGES[page]).getString(), "§e", column);
+        if (data.contains("\n*|resident|")) return;
         int index = 0;
         UIElement bar = null;
         for (String name : (payroll ? "MINIMUM LOW STANDARD HIGH TOP BACK" : ACTIONS[page]).split(" ")) {
@@ -282,6 +283,8 @@ public final class EconomyWindow {
     private static Component message(String text) {
         return switch (text) {
             case "Relocation terms" -> tr("moveRules");
+            case "Residents only" -> tr("resident");
+            case "No proceeds" -> tr("noProceeds");
             case "No manager" -> tr("vacant");
             case "Stale ballot" -> tr("stale");
             case "Open ballot" -> tr("exists");

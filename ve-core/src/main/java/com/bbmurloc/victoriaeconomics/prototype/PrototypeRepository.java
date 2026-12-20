@@ -49,6 +49,13 @@ public interface PrototypeRepository extends Governance.Port {
         public final int district;
         public ProductionPolicy policy = ProductionPolicy.DEFAULT;
         public Scenario.Wage wage = Scenario.Wage.STANDARD;
+        public long localRate, rawFinished, dayDirect;
+        public boolean local() { return number >= Scenario.LOCAL_START; }
+        public int output() {
+            int normal = sector == Sector.FARM ? Scenario.REGIONS.get(district).wheat() : sector.output;
+            if (local() && normal % 2 != 0) throw new IllegalArgumentException("Local batch must be divisible by two");
+            return local() ? normal / 2 : normal;
+        }
         public long fuelCost;
         public boolean listed;
         public int round;

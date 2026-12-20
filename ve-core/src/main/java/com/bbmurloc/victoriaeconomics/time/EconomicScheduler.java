@@ -60,7 +60,7 @@ public final class EconomicScheduler {
             }
             var handler = requireHandler(occurrence.schedule());
             long sequence = store.nextSequence();
-            var context = new Execution(state.boundary(), sequence, occurrence.scheduledAt());
+            var context = new Execution(state.calendar(), state.boundary(), sequence, occurrence.scheduledAt());
             Outcome outcome;
             try {
                 outcome = Objects.requireNonNull(handler.work().apply(context, occurrence));
@@ -100,7 +100,7 @@ public final class EconomicScheduler {
             if (state.boundary() != null) {
                 throw new IllegalStateException("Ordinary modification during an open boundary");
             }
-            var context = new Execution(state.committed(), store.nextSequence(), null);
+            var context = new Execution(state.calendar(), state.committed(), store.nextSequence(), null);
             try {
                 return new Receipt<>(context.at(), context.sequence(), operation.apply(context));
             } finally {
@@ -141,18 +141,21 @@ public final class EconomicScheduler {
 
     /** Transaction-scoped API. Handlers must not perform external side effects or wait on other threads. */
     public final class Execution {
+        private final EconomicCalendar calendar;
         private final EconomicTime at;
         private final long sequence;
         private final EconomicTime scheduledAt;
         private final Thread owner = Thread.currentThread();
         private boolean active = true;
 
-        private Execution(EconomicTime at, long sequence, EconomicTime scheduledAt) {
+        private Execution(EconomicCalendar calendar, EconomicTime at, long sequence, EconomicTime scheduledAt) {
+            this.calendar = calendar;
             this.at = at;
             this.sequence = sequence;
             this.scheduledAt = scheduledAt;
         }
 
+        public EconomicCalendar calendar() { return calendar; }
         public EconomicTime at() { return at; }
         public long sequence() { return sequence; }
         public EconomicTime scheduledAt() { return scheduledAt; }

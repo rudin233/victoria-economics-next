@@ -5,11 +5,12 @@ import com.bbmurloc.victoriaeconomics.prototype.ProductionPolicy;
 import com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository;
 import com.bbmurloc.victoriaeconomics.prototype.Scenario.Sector;
 import com.bbmurloc.victoriaeconomics.time.EconomicScheduler.Execution;
+import com.bbmurloc.victoriaeconomics.prototype.Research.Method;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public final class SqlitePrototype extends SqliteGovernance implements PrototypeRepository {
+public final class SqlitePrototype extends SqliteMultiplayer implements PrototypeRepository {
     private final SqliteDatabase database;
 
     public SqlitePrototype(SqliteDatabase database) { this.database = database; }
@@ -47,6 +48,7 @@ public final class SqlitePrototype extends SqliteGovernance implements Prototype
             firm.dayDirect = r.getLong("day_direct");
             firm.wage = com.bbmurloc.victoriaeconomics.prototype.Scenario.Wage.values()[r.getInt("wage") - 1];
             firm.listed = r.getBoolean("listed");
+            firm.method = Method.valueOf(r.getString("method"));
             firm.round = r.getInt("issue_round");
             firm.fuelCost = r.getLong("fuel_cost");
             return firm;
@@ -57,8 +59,8 @@ public final class SqlitePrototype extends SqliteGovernance implements Prototype
         var p = f.plan();
         var c = f.costs();
         db().update("""
-                INSERT INTO p01_company VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                ON CONFLICT(number) DO UPDATE SET listed=excluded.listed,issue_round=excluded.issue_round,
+                INSERT INTO p01_company VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(number) DO UPDATE SET method=excluded.method,listed=excluded.listed,issue_round=excluded.issue_round,
                 local_rate=excluded.local_rate,raw_finished=excluded.raw_finished,day_direct=excluded.day_direct,
                 wage=excluded.wage,mode=excluded.mode,lines=excluded.lines,target=excluded.target,buffer=excluded.buffer,
                 cash_floor=excluded.cash_floor,imports=excluded.imports,
@@ -69,19 +71,19 @@ public final class SqlitePrototype extends SqliteGovernance implements Prototype
                 """, f.sector.name(), f.number, f.name, f.listed ? 1 : 0, f.round, f.district, f.fuelCost, f.actor.toString(), f.asset, p.running() ? 1 : 0, p.quote(),
                 p.ceiling(), p.offering() ? 1 : 0, f.policy.mode().name(), f.policy.lines(), f.policy.target(), f.policy.reserve(),
                 f.policy.cash(), f.policy.imports() ? 1 : 0, f.wage.ordinal() + 1, f.localRate, f.rawFinished, f.dayDirect, p.reason(), c.materials(), c.finished(),
-                c.loss(), c.retired(), c.revenue(), c.cogs(), c.wages(), c.purchases());
+                c.loss(), c.retired(), c.revenue(), c.cogs(), c.wages(), c.purchases(), f.method.name());
     }
 
     @Override public Optional<Batch> active(UUID company) {
         return db().query("SELECT * FROM p01_batch WHERE company=? AND completed IS NULL",
                 r -> new Batch(UUID.fromString(r.getString("id")), company, r.getLong("started"),
                         r.getLong("due"), r.getInt("workers"), r.getLong("payroll"), r.getLong("input_units"),
-                        r.getLong("input_cost"), r.getLong("output_units")), company.toString()).stream().findFirst();
+                        r.getLong("input_cost"), r.getLong("output_units"), Method.valueOf(r.getString("method"))), company.toString()).stream().findFirst();
     }
 
     @Override public void start(Batch b) {
-        db().update("INSERT INTO p01_batch VALUES (?,?,?,?,?,?,?,?,0,?,NULL)", b.id().toString(),
-                b.company().toString(), b.start(), b.due(), b.workers(), b.payroll(), b.input(), b.inputCost(), b.output());
+        db().update("INSERT INTO p01_batch VALUES (?,?,?,?,?,?,?,?,0,?,NULL,?)", b.id().toString(),
+                b.company().toString(), b.start(), b.due(), b.workers(), b.payroll(), b.input(), b.inputCost(), b.output(), b.method().name());
     }
 
     @Override public void complete(UUID batch, long tick) {

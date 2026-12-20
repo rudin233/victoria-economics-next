@@ -24,6 +24,13 @@ final class EconomyForm {
         if (a.length != 6 || !a[1].matches("[0-9]{1,2}")) throw new IllegalArgumentException("Firm #");
         int number = Integer.parseInt(a[1]);
         UUID request = UUID.fromString(a[5]);
+        if (a[0].startsWith("R:") || a[0].startsWith("T:")) {
+            try {
+                return MultiplayerForm.apply(game,tx,player,a,number,request);
+            } catch (IndexOutOfBoundsException malformed) {
+                throw new IllegalArgumentException("Order terms",malformed);
+            }
+        }
         switch (a[0]) {
             case "MINIMUM", "LOW", "STANDARD", "HIGH", "TOP" ->
                     game.wage(tx,player,number,Wage.valueOf(a[0]).ordinal()+1,request);
@@ -106,7 +113,7 @@ final class EconomyForm {
                 .append("\npolicy|LIMIT|").append(coins(f.plan().ceiling()));
         int lines = number <= 2 ? 1 : (int) game.machines().stream().filter(x -> x.company() == number
                 && x.site() != null && x.health() > 0).count();
-        int planned = Math.min(lines, f.policy.lines()) * f.sector.workers;
+        int planned = Math.min(lines, f.policy.lines()) * f.workers();
         int spare = REGIONS.get(f.district).workers() - game.indicators().get(f.district).employed();
         extra.append("\ncompany|payIndex|").append(coins(game.rates(f.district).base()))
                 .append("\ncompany|").append(f.wage).append("|").append(coins(game.rate(f)))

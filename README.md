@@ -3,7 +3,13 @@
 Victoria Economics is a Minecraft 1.21.1 mod built with NeoForge and Java 21.
 Import the repository root as a Gradle project in IntelliJ IDEA.
 
-## Economic foundation 0.16
+## Multiplayer prototype 0.17
+
+[谈判与研发](docs/design/VE-Multiplayer-017.md) · [双人试玩与验证](docs/testing/Prototype-017.md)
+
+Use the finance profile, a new server with `-Dve.prototype=0.17` and world `ve-prototype-017`. After an operator runs `/vep init`, press V or use `/vep ui` to negotiate or join shared bread research. Keep previous worlds on their matching JARs.
+
+## Economic foundation 0.16 (archived build only)
 
 [专项设计](docs/design/VE-Economic-Foundation-016.md) · [集中试玩](docs/testing/Prototype-016.md) · [实验与对账](docs/testing/prototype-016/README.md)
 

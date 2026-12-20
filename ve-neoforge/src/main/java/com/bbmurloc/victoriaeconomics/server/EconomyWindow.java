@@ -22,23 +22,47 @@ import static com.bbmurloc.victoriaeconomics.prototype.Scenario.*;
 /** One menu per connection. The only synchronized value travels server -> client. */
 public final class EconomyWindow {
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("victoria_economics", "economy");
-    private static final String[] PAGES = {"overview", "company", "goods", "finance", "equity", "policy", "board", "regions"};
+    private static final String[] PAGES = {"overview", "company", "goods", "finance", "equity", "policy", "board", "regions", "talks", "research"};
     private static final String[] ACTIONS = {"FARM BAKERY MINE PIT MILL WORKS", "START STOP KIT INSTALL REMOVE RETIRE PAY", "PRICE LIMIT BUY ORDER", "DIVIDEND", "RAISE INVEST LIST BID ASK CANCEL GIVE", "FULL CAPPED TARGET BUFFER FLOOR PRICE LIMIT", "APPOINT DISMISS APPROVE REJECT RAISE DIVIDEND LIST", "LOCAL IMPORT ORDER MOVE"};
-    private final TextField firm = new TextField().setText("1");
-    private final TextField price = new TextField().setText("0.40");
-    private final TextField quantity = new TextField().setText("20");
-    private final TextField reference = new TextField().setText("River");
+    final TextField firm = new TextField().setText("1");
+    final TextField price = new TextField().setText("0.40");
+    final TextField quantity = new TextField().setText("20");
+    final TextField reference = new TextField().setText("River");
     private final ScrollerView status = new ScrollerView();
-    private int column;
+    int column;
+    int viewport;
+    private int ticks;
+    private MultiplayerPanel panel;
+    private boolean polling;
+    private boolean writing;
+    private String refreshAction() { return page >= 8 ? panel.read(page) : "refresh"; }
+
+    void preview(String action, String description) {
+        if (busy) return;
+        pending = action;
+        confirmed = form(action);
+        notice(Component.empty().append(tr("check")).append(" " + description));
+    }
+
+    void redraw() {
+        pending = null;
+        render();
+    }
+
+    void refresh() { submit(refreshAction()); }
     public interface Metrics {
         int width();
         int height();
         int pixels(String text);
+        UIElement board(com.bbmurloc.victoriaeconomics.prototype.HexBoard board, UUID me,
+                        java.util.Set<com.bbmurloc.victoriaeconomics.prototype.HexBoard.Cell> highlights,
+                        com.bbmurloc.victoriaeconomics.prototype.HexBoard.Cell selected, int width, int height,
+                        java.util.function.Consumer<com.bbmurloc.victoriaeconomics.prototype.HexBoard.Cell> click);
     }
     public static Metrics metrics;
-    private Metrics font;
-    private final ScrollerView rows = new ScrollerView();
-    private final UIElement actions = new UIElement();
+    Metrics font;
+    final ScrollerView rows = new ScrollerView();
+    final UIElement actions = new UIElement();
     private final SyncValue<String> snapshot = new SyncValue<>("economy", String.class, "");
     private boolean payroll;
     private int page;
@@ -55,13 +79,13 @@ public final class EconomyWindow {
 
     static boolean open(ServerPlayer player) { return PlayerUIMenuType.openUI(player, ID); }
 
-    private static Component tr(String key) { return Component.translatable("vep." + key); }
+    static Component tr(String key) { return Component.translatable("vep." + key); }
 
-    private static UIElement row(int height) {
+    static UIElement row(int height) {
         return new UIElement().layout(s -> s.flexDirection(FlexDirection.ROW).height(height).flexShrink(0));
     }
 
-    private static Button button(String key, int width, Runnable click) {
+    static Button button(String key, int width, Runnable click) {
         var b = new Button().setText(tr(key));
         b.layout(s -> s.width(width).height(18));
         b.setOnClick(e -> click.run());
@@ -74,20 +98,40 @@ public final class EconomyWindow {
         int width = font == null ? 312 : Math.clamp(font.width() - 8, 312, 640);
         int height = font == null ? 232 : Math.clamp(font.height() - 8, 232, 420);
         column = width - 100;
+        viewport = height - 110;
+        if (client) panel = new MultiplayerPanel(this);
         var body = row(height).layout(s -> s.width(width).paddingAll(5))
                 .style(s -> s.background(new ColorRectTexture(0xfa102331)));
         var nav = new UIElement().layout(s -> s.width(71));
+        if (client) nav.addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.TICK, event -> {
+            if (page >= 8 && !busy && pending == null && ++ticks >= 40) {
+                ticks = 0;
+                polling = true;
+                refresh();
+            }
+        });
         nav.addChild(new Label().setValue(Component.literal("§6VE  /  §f◆")));
         for (int i = 0; i < PAGES.length; i++) {
             int tab = i;
             nav.addChild(button(PAGES[i], 68, () -> {
-                if (client) { payroll = false; page = tab; pending = null; render(); }
-            }));
+                if (client && !busy) {
+                    boolean changed = page >= 8 || tab >= 8;
+                    payroll = false;
+                    page = tab;
+                    pending = null;
+                    if (changed) {
+                        data = "";
+                        panel.reset();
+                    }
+                    render();
+                    if (changed) refresh();
+                }
+            }).layout(s -> s.height(15).flexShrink(0)));
         }
         nav.addChild(new Label().setValue(tr("select")));
         firm.layout(s -> s.width(66).height(16));
         nav.addChild(firm);
-        nav.addChild(button("refresh", 68, () -> { if (client) submit("refresh"); }));
+        nav.addChild(button("refresh", 68, () -> { if (client) refresh(); }));
         nav.addChild(button("confirm", 68, () -> { if (client && pending != null) submit(pending); }));
         var right = new UIElement().layout(s -> s.width(width - 81).paddingAll(3))
                 .style(s -> s.background(new ColorRectTexture(0xff193442)));
@@ -113,6 +157,12 @@ public final class EconomyWindow {
         if (client) {
             notice(tr("ready"));
             snapshot.addListener(value -> {
+                if (value.isEmpty()) return;
+                polling = false;
+                if (page >= 8 && value.contains("\n@")) {
+                    panel.receive(value.substring(value.indexOf("\n@") + 2));
+                    if (writing) panel.done();
+                }
                 data = value;
                 var lines = data.split("\n");
                 if (lines.length > 1 && lines[1].startsWith("*|")) {
@@ -133,18 +183,19 @@ public final class EconomyWindow {
     private void submit(String action) {
         if (busy) return;
         String input = form(action);
-        if (!action.equals("refresh") && !input.equals(confirmed)) {
+        if (!action.equals(refreshAction()) && !input.equals(confirmed)) {
             notice(tr("check"));
             pending = null;
             return;
         }
         pending = null;
+        writing = !action.equals(refreshAction());
         busy = true;
-        notice(tr("wait"));
+        if (!polling) notice(tr("wait"));
         if (!rpc.<Boolean>send(ok -> { if (!ok) denied(); }, input + "|" + UUID.randomUUID())) denied();
     }
 
-    private void denied() { busy = false; notice(tr("denied")); }
+    private void denied() { polling = false; busy = false; notice(tr("denied")); }
 
     private String confirmed;
 
@@ -156,6 +207,10 @@ public final class EconomyWindow {
             String[] result = lines[0].split("\\|", 3);
             if (result.length == 3)
                 notice(Component.empty().append(tr(result[1])).append(" ").append(message(result[2])));
+        }
+        if (page >= 8) {
+            panel.draw(page);
+            return;
         }
         var heading = row(15);
         heading.addChild(new Label().setValue(Component.empty().append("§6").append(tr(PAGES[page]))));
@@ -290,6 +345,8 @@ public final class EconomyWindow {
 
     private static Component message(String text) {
         return switch (text) {
+            case "badEdge", "disconnect", "bakeryOnly", "lockedMethod", "staleSale", "staleMap", "tradeAuthority",
+                    "staleQuote", "unmet", "bidFloor", "bidCash" -> tr(text);
             case "Relocation terms" -> tr("moveRules");
             case "Residents only" -> tr("resident");
             case "No proceeds" -> tr("noProceeds");
@@ -395,7 +452,7 @@ public final class EconomyWindow {
         rows.addScrollViewChild(line);
     }
 
-    private void wrap(ScrollerView target, String text, String color, int limit) {
+    void wrap(ScrollerView target, String text, String color, int limit) {
         for (String remaining = text; !remaining.isEmpty();) {
             int end = 0;
             while (end < remaining.length()) {

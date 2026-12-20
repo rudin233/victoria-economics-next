@@ -33,7 +33,7 @@ final class RegionPanel {
             demand.stream().filter(x -> x.district()==id && x.tier()==Tier.BASIC).findFirst().ifPresent(x ->
                     row(out,"window",coins(x.budget()) + " / " + coins(x.budget()-local.spending())));
             row(out, "payIndex", coins(game.rates(id).base()));
-            row(out, "labourCost", coins(firm.sector.workers * game.rates(id).base()));
+            row(out, "labourCost", coins((internal ? firm.workers() : firm.sector.workers) * game.rates(id).base()));
             row(out, "resources", area.wheat() + " / " + stats.ore() + " / " + stats.coal());
             row(out, "delivery", coins(hops * FREIGHT) + " / " + hops * PERIOD);
             row(out, "moveFee", coins(hops * FREIGHT * MACHINE_LOAD));

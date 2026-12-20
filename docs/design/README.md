@@ -2,6 +2,10 @@
 
 > [现行基础经济专项](../design/VE-Economic-Foundation-016.md)优先。0.13 起停止闲置衰退，原条文及数据保留追踪。
 
+## 0.17 多人原型
+
+[实现范围与状态](VE-Multiplayer-017.md) · [双边谈判确认稿](VE-Minimum-Multiplayer-Prototype-017-Proposal.md) · [共享研发确认稿](VE-Shared-Research-Board-Design-Proposal.md) · [试玩与验证](../testing/Prototype-017.md)
+
 ## 玩法创意探索
 
 [已确认的六项原则与探索流程](VE-Gameplay-Mechanics-Design-Principles.md) · [十项候选与经济研究问题](../research/gameplay/Mechanics-Backlog.md) · [长期设计参考](../research/gameplay/References.md) · [0.12 归档及未验收项](../development/Prototype-Progress.md)

@@ -1,0 +1,6 @@
+CREATE TABLE p17_bid (
+    sale INTEGER NOT NULL REFERENCES p17_sale(id), lot INTEGER NOT NULL CHECK(lot IN (0,1)),
+    player TEXT NOT NULL, actor TEXT NOT NULL REFERENCES m1_actor(id),
+    amount INTEGER NOT NULL CHECK(amount>=100), hold TEXT NOT NULL UNIQUE, seq INTEGER NOT NULL,
+    PRIMARY KEY(sale,lot,player)
+) STRICT;

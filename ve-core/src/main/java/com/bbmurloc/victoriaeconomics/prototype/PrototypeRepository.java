@@ -7,11 +7,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** Prototype-specific facts in the current M1 writer transaction. No shadow cash or stock quantities. */
-public interface PrototypeRepository extends Governance.Port {
+public interface PrototypeRepository extends Governance.Port, Negotiations.Port, Research.Port, ArrowAuction.Port {
     record Region(UUID founder, UUID invited, boolean joined, UUID treasury, UUID residents, long tick,
                   long income, long purchased, long spending) {}
     record Batch(UUID id, UUID company, long start, long due, int workers, long payroll,
-                 long input, long inputCost, long output) {}
+                 long input, long inputCost, long output, Research.Method method) {}
     record Share(UUID owner, long units, long capital, long dividends, long basis, long realized) {
         public Share(UUID owner, long units, long capital, long dividends) {
             this(owner, units, capital, dividends, capital, 0);
@@ -51,7 +51,11 @@ public interface PrototypeRepository extends Governance.Port {
         public Scenario.Wage wage = Scenario.Wage.STANDARD;
         public long localRate, rawFinished, dayDirect;
         public boolean local() { return number >= Scenario.LOCAL_START; }
+        public Research.Method method = Research.Method.STANDARD;
+        public int workers() { return method == Research.Method.STANDARD ? sector.workers : method.workers; }
+        public int input() { return method == Research.Method.STANDARD ? sector.input / (local() ? 2 : 1) : method.wheat; }
         public int output() {
+            if (method != Research.Method.STANDARD) return method.bread;
             int normal = sector == Sector.FARM ? Scenario.REGIONS.get(district).wheat() : sector.output;
             if (local() && normal % 2 != 0) throw new IllegalArgumentException("Local batch must be divisible by two");
             return local() ? normal / 2 : normal;

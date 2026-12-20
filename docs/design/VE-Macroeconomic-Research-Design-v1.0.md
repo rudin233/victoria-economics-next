@@ -1,5 +1,7 @@
 # Victoria Economics Next 宏观经济研究规范 V1.0
 
+> [现行基础经济专项](../design/VE-Economic-Foundation-016.md)优先。0.13 起停止闲置衰退，原条文及数据保留追踪。
+
 2026-12-17 · F1-P0 · 项目负责人已确认 FP-01 共 114 条研究原则，涵盖原八个议题、地区与产业周期、世界经济地理与地区划分。本文是原则正文的唯一维护位置。研究范围、方法与约束按下表解释，业务实施和验收需另行确认。
 
 [核心玩法 FIN-01～120](VE-Core-Gameplay-Design-v2.0.md) · [总体设计 V2.0](VE-Server-Design-v2.0.md) · [开发路线](../development/VE-Development-Roadmap-v2.0.md) · [公共经济时间 V1.2](../architecture/VE-Economic-Time-Design-v1.0.md) · [M1 总体与专项](README.md)

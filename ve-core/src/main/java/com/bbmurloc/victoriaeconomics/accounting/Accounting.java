@@ -85,6 +85,7 @@ public final class Accounting {
     /** Internal postings only. The owning use case checks authority and deduplicates the entire operation. */
     public enum Posting {
         SCENARIO_GRANT(Kind.PUBLIC_INSTITUTION, Kind.PERSONAL),
+        LOCAL_CAPITAL(Kind.POPULATION, Kind.ENTERPRISE),
         INITIAL_WEALTH(Kind.PUBLIC_INSTITUTION, Kind.POPULATION),
         SUBSCRIPTION(Kind.PERSONAL, Kind.ENTERPRISE),
         FREIGHT(Kind.ENTERPRISE, Kind.PUBLIC_INSTITUTION),

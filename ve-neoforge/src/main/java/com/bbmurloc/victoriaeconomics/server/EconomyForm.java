@@ -25,6 +25,8 @@ final class EconomyForm {
         int number = Integer.parseInt(a[1]);
         UUID request = UUID.fromString(a[5]);
         switch (a[0]) {
+            case "MINIMUM", "LOW", "STANDARD", "HIGH", "TOP" ->
+                    game.wage(tx,player,number,Wage.valueOf(a[0]).ordinal()+1,request);
             case "refresh" -> {}
             case "REJECT", "APPOINT", "DISMISS", "APPROVE" -> game.govern(tx, player, number,
                     com.bbmurloc.victoriaeconomics.prototype.Governance.Motion.valueOf(a[0]),
@@ -70,6 +72,17 @@ final class EconomyForm {
         var r = game.report(tx, player, number);
         var f = r.firm();
         var c = f.costs();
+        if (f.local()) {
+            var out = new StringBuilder("*|" + f.sector + "|#" + number + " " + f.name + "\n*|resident|100%");
+            out.append("\n*|efficiency|50%").append("\n*|plan|").append(f.plan().reason())
+                    .append("\n*|employment|").append(r.batch() == null ? 0 : r.batch().workers()).append(" / ").append(f.sector.workers)
+                    .append("\n*|localPay|").append(coins(game.rate(f)))
+                    .append("\n*|available|").append(coins(r.cash().available()))
+                    .append("\n*|reserved|").append(coins(r.cash().reserved()))
+                    .append("\n*|ve:wheat|").append(r.wheat()).append("\n*|ve:bread|").append(r.bread())
+                    .append("\n*|PRICE|").append(coins(f.plan().quote()));
+            return out.toString();
+        }
         StringBuilder extra = new StringBuilder();
         extra.append("\n*|district|").append(f.district).append(" · ").append(district);
         extra.append("\nequity|wallet|").append(coins(m.wallet()))
@@ -91,6 +104,16 @@ final class EconomyForm {
                 .append("\npolicy|FLOOR|").append(coins(f.policy.cash()))
                 .append("\npolicy|PRICE|").append(coins(f.plan().quote()))
                 .append("\npolicy|LIMIT|").append(coins(f.plan().ceiling()));
+        int lines = number <= 2 ? 1 : (int) game.machines().stream().filter(x -> x.company() == number
+                && x.site() != null && x.health() > 0).count();
+        int planned = Math.min(lines, f.policy.lines()) * f.sector.workers;
+        int spare = REGIONS.get(f.district).workers() - game.indicators().get(f.district).employed();
+        extra.append("\ncompany|payIndex|").append(coins(game.rates(f.district).base()))
+                .append("\ncompany|").append(f.wage).append("|").append(coins(game.rate(f)))
+                .append("\ncompany|payPlan|").append(planned).append(" / ").append(spare)
+                .append("\ncompany|payCost|").append(coins(game.rate(f) * planned))
+                .append("\ncompany|payDelta|").append(coins((game.rate(f)-game.rates(f.district).base())*planned))
+                .append("\ncompany|gap|").append(Math.max(0,planned-spare-(r.batch()==null ? 0 : r.batch().workers())));
         long day = com.bbmurloc.victoriaeconomics.prototype.Operations.day(m.tick());
         statistics(extra, "allTime", game.operations(number, -1));
         statistics(extra, "today", game.operations(number, day));
@@ -125,11 +148,6 @@ final class EconomyForm {
             extra.append("\ngoods|zone").append(local.district()).append("|")
                     .append(latest.isEmpty() ? "—" : coins(latest.getFirst().price()))
                     .append(" · ").append(stats.ore()).append("/").append(stats.coal());
-        }
-        for (var demand : game.demand()) {
-            extra.append("\noverview|").append(demand.tier()).append("|R").append(demand.district())
-                    .append(" · ").append(demand.fulfillment()).append(" / ").append(demand.unmet())
-                    .append(" / ").append(coins(demand.spent()));
         }
         for (var cargo : game.cargo()) if (cargo.buyer() == number)
             extra.append("\ngoods|cargo|").append(cargo.good()).append(" ×").append(cargo.quantity())

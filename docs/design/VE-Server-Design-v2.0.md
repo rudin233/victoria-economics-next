@@ -1,5 +1,7 @@
 # Victoria Economics 新版服务器总体设计规范 V2.0（正式）
 
+> [0.13～0.16 基础经济专项](VE-Economic-Foundation-016.md)更新原型闲置、招聘、本地固定权益和消费窗口规则。
+
 - 2026-12-17 · F0-A · **正式生效**。底稿为[历史 V1.1](VE-Server-Design-v1.1.md)（2026-12-10），适用于原生模组服务器、整合包、网页经济平台、地图与官方 Wiki。
 - [核心游戏设计 V2.0](VE-Core-Gameplay-Design-v2.0.md) 与 [F0-D01～08](F0-A-decisions.md) 为本次修订依据。具体生产、经营与金融业务须另行批准。
 - §5、§6、§8 的 EA、INF、ARCH 和[现行专项](README.md)继续约束所有阶段。候选条款不授予开发、运营或跨资源交割许可。旧 VE 与 COCAserver 仅按明确采用的范围参考。

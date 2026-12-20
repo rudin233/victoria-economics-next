@@ -1,10 +1,12 @@
 # 综合原型进度
 
-当前进入[玩法创意探索](../design/VE-Gameplay-Mechanics-Design-Principles.md)。0.12 的六个提交已通过 [PR #6](https://github.com/rudin233/victoria-economics-next/pull/6) 保留历史合并至 main（156ffe7），原分支 prototype/integrated-0.12 保留。[合并前 CI](https://github.com/rudin233/victoria-economics-next/actions/runs/50489370839) Windows 和 Ubuntu 均通过。
+当前为 [0.16 集中试玩准备](../testing/Prototype-016.md)。以下为历史进度。
+
+此前进入[玩法创意探索](../design/VE-Gameplay-Mechanics-Design-Principles.md)。0.12 的六个提交已通过 [PR #6](https://github.com/rudin233/victoria-economics-next/pull/6) 保留历史合并至 main（156ffe7），原分支 prototype/integrated-0.12 保留。[合并前 CI](https://github.com/rudin233/victoria-economics-next/actions/runs/50489370839) Windows 和 Ubuntu 均通过。
 
 合并授权仅覆盖归档。0.12 视觉与 GUI Scale、多人联机、YAWP 保护、设备及区块重载均未登记为通过，仍待人工实测。[F0 人工联合验收](../testing/F0-finance-acceptance.md)仍延期。保留旧实例、数据库、[实验报告与数据](../testing/prototype-012/README.md)和测试。下一步评估[玩法候选](../research/gameplay/Mechanics-Backlog.md)。
 
-## 第一轮## 第一轮归档
+## 第一轮归档
 
 | 阶段 | 完成与提交 | Windows / Ubuntu CI 运行编号 |
 |---|---|---|
@@ -43,3 +45,20 @@
 - 0.12 交付提交 6358ad9，前五个里程碑 CI 50470182655、50470387602、50470490746、50470675412、50470904136 双通过。最终 CI 以 #6 检查页为准。
 - 本地 clean build --no-build-cache 执行 31 任务，JVM 7 + 106 + 26 全通过，无跳过。Python 部署测试 2 项通过。231 对翻译，JAR 嵌套三库与客户端引用检查通过。finance 双端安装及身份、绑定复核完成，SHA-256 为 3210a37feaf28bf8f9124f9ceaebcaf1d0cb3195dbe929e755f79f817c02100a。
 - 待补验时按[试玩指南](../testing/Prototype-012.md)集中实测。未启动游戏。旧实例不迁移，位置重验、经济停滞和低流动性仍需关注。[实验记录](../testing/prototype-012/README.md)。
+
+## 第三轮 0.13～0.16
+
+基线 837669a，独立分支 prototype/0.16-economic-foundation。移除闲置惩罚，后续为工资、居民设施、消费和综合交付。
+
+0.13 表单和 PrototypeTest 通过，覆盖 83、84、160 轮与低效设备、跨区、报废及失效结算。
+
+0.13 为 9cd99b8。0.14 原型、表单、LabourTest 通过，含非法档位、越权、重启和排序。下一步接入居民企业。
+
+0.14 为 c3130b4。0.15 原型与表单回归通过。排除无库存报价后同价试验恢复各售 60。实测两家四线农场竞争、停产释放、本地结算及拒绝接管。旧商业回归仅在测试夹具中暂停新增设施，live 运行完整逻辑。
+
+0.15 为 d4591ff。0.16 开始统一预算及两组独立 Manual Driver 实验。
+
+0.16 三组 CSV 已保存。初组 15 日出现停滞，成本组平原持续生产，180 日压力组第 10 日起停止消费。逐日对账及离线内部交易、物料检查通过。
+
+
+0.16 本地 clean build --no-build-cache 成功，JVM 8+112+26 全过，Python 研究 11、部署 2 全过。复跑 15/180 日四份 CSV 与首次同参数结果逐字节相同。双端 finance 安装与哈希、离线配置、身份核对完成。见[指南](../testing/Prototype-016.md)和[报告](../testing/prototype-016/README.md)。下一步核对 PR 双平台 CI，集中人工验收。未启动游戏。

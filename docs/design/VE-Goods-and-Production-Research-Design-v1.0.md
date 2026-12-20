@@ -1,5 +1,7 @@
 # Victoria Economics Next 商品与生产研究规范 V1.0
 
+> [现行基础经济专项](../design/VE-Economic-Foundation-016.md)优先。0.13 起停止闲置衰退，原条文及数据保留追踪。
+
 F1-P0 · 负责人已确认 112 条具有明确正文的研究原则（FP-03-01～50、61～122）。矿业另有八项总体方向，预留编号不计入总数。本文集中维护原则正文。商品名单和产业组成用于选择研究对象，具体技术模型、配方与数值待审。
 
 [设计索引](README.md) · [核心玩法 V2.0](VE-Core-Gameplay-Design-v2.0.md) · [宏观经济研究](VE-Macroeconomic-Research-Design-v1.0.md) · [M1.3 Goods](VE-Goods-Design-v1.0.md) · [实验室路线](../../research/economic-simulation/LAB-roadmap.md)

@@ -7,6 +7,8 @@ CREATE TABLE p01_company (
     ceiling INTEGER NOT NULL CHECK(ceiling>0), offering INTEGER NOT NULL CHECK(offering IN (0,1)),
     mode TEXT NOT NULL, lines INTEGER NOT NULL, target INTEGER NOT NULL, buffer INTEGER NOT NULL,
     cash_floor INTEGER NOT NULL, imports INTEGER NOT NULL,
+    wage INTEGER NOT NULL CHECK(wage BETWEEN 1 AND 5), local_rate INTEGER NOT NULL CHECK(local_rate>=0),
+    raw_finished INTEGER NOT NULL CHECK(raw_finished>=0), day_direct INTEGER NOT NULL CHECK(day_direct>=0),
     reason TEXT NOT NULL,
     materials INTEGER NOT NULL CHECK(materials>=0), finished INTEGER NOT NULL CHECK(finished>=0),
     loss INTEGER NOT NULL, retired INTEGER NOT NULL,

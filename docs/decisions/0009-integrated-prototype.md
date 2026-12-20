@@ -1,5 +1,7 @@
 # ADR-009 综合原型的隔离、安装与结算
 
+> [现行基础经济专项](../design/VE-Economic-Foundation-016.md)优先。0.13 起停止闲置衰退，原条文及数据保留追踪。
+
 2026-12-19，限本地试验。依据本轮连续开发授权，[ADR-007](0007-unified-goods-identity.md)、[ADR-008](0008-prototype-economic-loop.md) 和 TIME-04。正式路线不变。
 
 - 综合包要求显式 `-Dve.prototype=0.6`、`ve-prototype-integrated` 和独立结构指纹。保留 0.1 源历史、原部署和验收记录，不原地迁移或重建。普通 M1 世界不添加原型表。综合世界禁用通用 M1 交易命令，避免绕开企业成本分摊。M1.5 与背包直交均不开放。

@@ -20,22 +20,24 @@ public final class Scenario {
     public static final long BALLOT_PERIOD = com.bbmurloc.victoriaeconomics.time.EconomicCalendar.DEFAULT.dayLength();
     public static final int BOOK_LIMIT = 32, ORDER_LIMIT = 10000, CHART = 16;
     public static final int PLAYERS = 12, FIRMS = 24, MACHINES = 4, KIT_POOL = 32;
-    public static final int GRACE = 60, WEAR = 1, HEALTH_FLOOR = 0, STAFF = 400;
-    public record IdleCurve(int grace, int decline, int floor) {
-        public int health(int previous, int debt, boolean used) {
-            return used || debt <= grace ? previous : Math.max(floor, previous - decline);
-        }
-    }
-    public static final IdleCurve IDLE = new IdleCurve(GRACE, WEAR, HEALTH_FLOOR);
-    public static int idleDebt(int previous, boolean used) {
-        return used ? Math.max(0, previous - 1) : Math.incrementExact(previous);
-    }
+    public static final int STAFF = 400;
     public static final long KIT_COST = 3000, CAPITAL_LIMIT = 100_000;
-    public record District(int workers, int demand, long wealth, int wagePercent, int wheat, int ore, int coal) {}
+    public record District(int population, int participation, int demand, long wealth, int initialWage,
+                           int wheat, int ore, int coal) {
+        public int workers() { return population * participation / 100; }
+    }
     public static final java.util.List<District> REGIONS = java.util.List.of(
-            new District(STAFF, DEMAND, WEALTH, 100, 30, ORE_DEPOSIT, COAL_DEPOSIT),
-            new District(250, 8, 15000, 85, 24, 9000, 5400),
-            new District(500, 16, 35000, 115, 36, 1800, 1200));
+            new District(800, 50, DEMAND, WEALTH, 15, 30, ORE_DEPOSIT, COAL_DEPOSIT),
+            new District(500, 50, 8, 15000, 13, 24, 9000, 5400),
+            new District(1000, 50, 16, 35000, 17, 36, 1800, 1200));
+    public enum Wage {
+        MINIMUM(80), LOW(90), STANDARD(100), HIGH(110), TOP(120);
+        public final int percent;
+        Wage(int percent) { this.percent = percent; }
+        public long rate(long base) { return Math.max(1, (base * percent + 50) / 100); }
+    }
+    public static final int LOCAL_START = 91, LOCAL_PERCENT = 25;
+    public static final int FARM_PRICE = 32, BREAD_PRICE = 192, FARM_RATE = 8, BAKERY_RATE = 12;
     public static final int MACHINE_LOAD = 10;
     public static final int MAX_SHIPMENTS = 8, EDGE = 128, FREIGHT = 3;
     public static int district(int x, int z) { return x < -EDGE ? 1 : x >= EDGE ? 2 : 0; }
@@ -47,22 +49,18 @@ public final class Scenario {
 
     // Per round. One basic ration, heating fuel and occasional fittings for household use.
     public enum Tier {
-        BASIC(Sector.BAKERY, 1, INCOME_PERCENT, WEALTH_PERCENT, 0),
-        COMFORT(Sector.PIT, 3, 12, 2, 2_000),
-        DURABLE(Sector.MILL, 8, 4, 1, 10_000);
+        BASIC(Sector.BAKERY,1), COMFORT(Sector.PIT,3), DURABLE(Sector.MILL,8);
         public final Sector supplier;
-        private final int divisor, incomeRate, wealthRate, threshold;
-        Tier(Sector supplier, int divisor, int incomeRate, int wealthRate, int threshold) {
+        private final int divisor;
+        Tier(Sector supplier, int divisor) {
             this.supplier = supplier;
             this.divisor = divisor;
-            this.incomeRate = incomeRate;
-            this.wealthRate = wealthRate;
-            this.threshold = threshold;
         }
         public int need(District district) { return district.demand() / divisor; }
-        public long budget(long wages, long savings) {
-            return (wages * incomeRate + Math.max(0, savings - threshold) * wealthRate) / 100;
-        }
+    }
+
+    public static long budget(long wages, long opening) {
+        return Math.min(wages + opening, wages * INCOME_PERCENT / 100 + opening * WEALTH_PERCENT / 100);
     }
 
     public enum Sector {

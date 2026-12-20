@@ -1,6 +1,6 @@
 # 综合原型进度
 
-当前为 [0.16 集中试玩准备](../testing/Prototype-016.md)。以下为历史进度。
+当前为 [0.17 双人试玩准备](../testing/Prototype-017.md)。[谈判桌和共享面包研发](../design/VE-Multiplayer-017.md)已接入同一经济执行路径，真人联机、界面体验、保护和设备重载待验。PR #8 已合并，[0.16 集中试玩](../testing/Prototype-016.md)和[压力实验](../testing/prototype-016/README.md)保留。以下为历史进度。
 
 此前进入[玩法创意探索](../design/VE-Gameplay-Mechanics-Design-Principles.md)。0.12 的六个提交已通过 [PR #6](https://github.com/rudin233/victoria-economics-next/pull/6) 保留历史合并至 main（156ffe7），原分支 prototype/integrated-0.12 保留。[合并前 CI](https://github.com/rudin233/victoria-economics-next/actions/runs/50489370839) Windows 和 Ubuntu 均通过。
 

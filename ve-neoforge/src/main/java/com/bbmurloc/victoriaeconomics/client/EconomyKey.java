@@ -17,6 +17,13 @@ public final class EconomyKey {
     public static void register(RegisterKeyMappingsEvent event) {
         event.register(KEY);
         EconomyWindow.metrics = new EconomyWindow.Metrics() {
+            public com.lowdragmc.lowdraglib2.gui.ui.UIElement board(
+                    com.bbmurloc.victoriaeconomics.prototype.HexBoard board, java.util.UUID me,
+                    java.util.Set<com.bbmurloc.victoriaeconomics.prototype.HexBoard.Cell> highlights,
+                    com.bbmurloc.victoriaeconomics.prototype.HexBoard.Cell selected, int width, int height,
+                    java.util.function.Consumer<com.bbmurloc.victoriaeconomics.prototype.HexBoard.Cell> click) {
+                return new ResearchCanvas(board,me,highlights,selected,width,height,click);
+            }
             public int width() { return Minecraft.getInstance().getWindow().getGuiScaledWidth(); }
             public int height() { return Minecraft.getInstance().getWindow().getGuiScaledHeight(); }
             public int pixels(String text) { return Minecraft.getInstance().font.width(text); }

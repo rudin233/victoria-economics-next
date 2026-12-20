@@ -31,6 +31,20 @@ public final class Prototype {
     private final Accounting money;
     private final Production production;
     private final boolean integrated;
+    private final Negotiations talks;
+    private final Research research;
+
+    public Negotiations talks(Execution tx, UUID player) {
+        require(integrated, "Unavailable");
+        participant(tx, player);
+        return talks;
+    }
+
+    public Research research(Execution tx, UUID player) {
+        require(integrated, "Unavailable");
+        participant(tx, player);
+        return research;
+    }
 
     public Prototype(PrototypeRepository store, ActorService actors, Accounting money, Inventory stock, Settlement trades) {
         this(store, actors, money, stock, trades, null);
@@ -43,11 +57,19 @@ public final class Prototype {
         this.actors = actors;
         this.money = money;
         this.production = new Production(store, actors, money, stock, trades, sites);
+        talks = new Negotiations(store, actors, money, production);
+        research = new Research(store, actors, money);
+    }
+
+    public String bid(Execution tx, UUID player, long sale, int round, int lot, long amount, UUID request) {
+        require(integrated, "Unavailable");
+        return research.auction.bid(tx,player,participant(tx,player),sale,round,lot,amount,request);
     }
 
     public Handler handler() {
         return new Handler(1, (tx, occurrence) -> {
             production.pulse(tx);
+            if (integrated) research.pulse(tx);
             return Outcome.SUCCEEDED;
         });
     }
@@ -84,14 +106,15 @@ public final class Prototype {
             subscribe(tx, founder, firm, FOUNDER_UNITS);
         }
         store.save(new Region(player, null, false, treasury, residents, tx.at().tick(), 0, 0, 0));
+        if (integrated) research.initialize(tx);
         tx.register(new EconomicSchedule(CYCLE, 1, CYCLE, 1, "plain", tx.at(), new EconomicDuration(PERIOD), 1, 1));
-        tx.recordIntent("p01/init", (integrated ? "Scenario16/" : "Scenario01/") + player + "/" + treasury + "/" + (integrated ? supply() : SUPPLY));
+        tx.recordIntent("p01/init", (integrated ? "Scenario17/" : "Scenario01/") + player + "/" + treasury + "/" + (integrated ? supply() : SUPPLY));
         return "平原区已初始化。两企各投入 200.00，个人余 600.00。用 /vep farm start 启动农场。";
     }
 
     private UUID register(Execution tx, Kind kind, String name) {
         UUID actor = actors.register(tx, SystemUse.REGISTRATION, kind, "p01/" + name,
-                integrated ? "isolated-prototype-0.16" : "isolated-prototype-0.1", UUID.randomUUID()).id();
+                integrated ? "isolated-prototype-0.17" : "isolated-prototype-0.1", UUID.randomUUID()).id();
         money.openOrganization(actor);
         return actor;
     }

@@ -54,7 +54,16 @@ public final class SqliteDatabase implements TransactionRunner, AutoCloseable {
                 "/db/schema/prototype/moves.sql", "/db/schema/prototype/labour.sql", "/db/schema/prototype/paid.sql", "/db/schema/prototype/money.sql",
                 "/db/schema/prototype/goods.sql",
                 "/db/schema/prototype/trade.sql",
-                "/db/schema/prototype/inputs.sql", "/db/schema/prototype/votes.sql");
+                "/db/schema/prototype/inputs.sql", "/db/schema/prototype/votes.sql",
+                "/db/schema/prototype/quote.sql",
+                "/db/schema/prototype/board.sql",
+                "/db/schema/prototype/cell.sql",
+                "/db/schema/prototype/edge.sql",
+                "/db/schema/prototype/discovery.sql",
+                "/db/schema/prototype/sale.sql",
+                "/db/schema/prototype/bid.sql",
+                "/db/schema/prototype/reveal.sql",
+                "/db/schema/prototype/arrow.sql");
         return open(path, schema, file -> SqliteConnections.open(file, false, false));
     }
 

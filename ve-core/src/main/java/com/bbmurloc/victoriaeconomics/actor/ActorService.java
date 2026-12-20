@@ -101,6 +101,10 @@ public final class ActorService {
         }, actor, restricted, basis);
     }
 
+    public boolean activePlayer(UUID player) {
+        return repository.find(Kind.PERSONAL, player.toString()).filter(a -> a.status() == Status.ACTIVE).isPresent();
+    }
+
     public Actor byId(UUID actor) {
         return repository.find(actor).orElseThrow(() -> new IllegalArgumentException("Unknown economic actor"));
     }

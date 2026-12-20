@@ -13,5 +13,6 @@ CREATE TABLE p01_company (
     materials INTEGER NOT NULL CHECK(materials>=0), finished INTEGER NOT NULL CHECK(finished>=0),
     loss INTEGER NOT NULL, retired INTEGER NOT NULL,
     revenue INTEGER NOT NULL CHECK(revenue>=0), cogs INTEGER NOT NULL CHECK(cogs>=0),
-    wages INTEGER NOT NULL CHECK(wages>=0), purchases INTEGER NOT NULL CHECK(purchases>=0)
+    wages INTEGER NOT NULL CHECK(wages>=0), purchases INTEGER NOT NULL CHECK(purchases>=0),
+    method TEXT NOT NULL CHECK(method IN ('STANDARD','GRAIN','LABOR','YIELD'))
 ) STRICT;

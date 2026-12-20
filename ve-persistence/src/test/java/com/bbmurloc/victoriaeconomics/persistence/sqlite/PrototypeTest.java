@@ -49,8 +49,13 @@ class PrototypeTest {
         final java.util.Set<Site> sites = new java.util.HashSet<>();
         final Prototype game = new Prototype(new SqlitePrototype(db), actors, funds, inventory, settlement,
                 integrated ? sites::contains : null);
+        long interruptAfter = -1;
         final EconomicScheduler scheduler = new EconomicScheduler(db, new SqliteEconomicTimeStore(db),
-                Map.of(Prototype.CYCLE, game.handler()));
+                Map.of(Prototype.CYCLE, new EconomicScheduler.Handler(1,(tx, occurrence) -> {
+                    var result = game.handler().work().apply(tx,occurrence);
+                    if (interruptAfter == tx.at().tick()) throw new IllegalStateException("Injected before commit");
+                    return result;
+                })));
         final EconomicRuntime clock = new EconomicRuntime(scheduler, db::dispatchEconomicPump,
                 EconomicCalendar.DEFAULT, new EconomicRuntime.Options(16, 8, 0, 60_000, 10000, 5000), () -> 0);
 

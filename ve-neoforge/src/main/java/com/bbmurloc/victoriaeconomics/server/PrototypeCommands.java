@@ -45,7 +45,7 @@ final class PrototypeCommands {
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         var root = Commands.literal("vep").executes(ctx -> {
             ctx.getSource().sendSuccess(() -> Component.literal("""
-                    §6VE 0.16 | §f/vep ui §7经济管理 (V)
+                    §6VE 0.17 | §f/vep ui §7经济管理 (V)
                     §f/vep wage 企业号 1-5\n                    §f/vep init §7服主建场景   §f/vep status §7资金与就业
                     §f/vep join §7领取一次性测试资本（登录自动尝试）
                     §f/vep farm show §7农场   §f/vep bakery show §7面包厂
@@ -69,6 +69,17 @@ final class PrototypeCommands {
                     || !net.neoforged.fml.ModList.get().isLoaded("ldlib2")) return reject(source, "需要本人和 finance 配置");
             return EconomyWindow.open(player) ? 1 : 0;
         }));
+        root.then(Commands.literal("rebuild").requires(s -> s.hasPermission(2) && allowsLocalSession(
+                        s.getServer().getLocalIp(),s.getServer().getPlayerList().isUsingWhitelist()))
+                .executes(ctx -> submit(ctx,(p,tx,player) -> "不可逆！旧图归档，落子不退，取消本场竞拍。确认请执行 /vep rebuild confirm "
+                        + p.research(tx,player).view(player).map().version()))
+                .then(Commands.literal("confirm").then(Commands.argument("version",
+                        com.mojang.brigadier.arguments.LongArgumentType.longArg(1)).executes(ctx -> {
+                    var source = ctx.getSource();
+                    boolean op = source.getServer().getPlayerList().isOp(source.getPlayerOrException().getGameProfile());
+                    long version = ctx.getArgument("version",Long.class);
+                    return submit(ctx,(p,tx,player) -> p.research(tx,player).rebuild(tx,player,op,version));
+                }))));
         root.then(Commands.literal("init").requires(s -> s.hasPermission(2))
                 .executes(ctx -> {
                     var source = ctx.getSource();

@@ -3,7 +3,13 @@
 Victoria Economics is a Minecraft 1.21.1 mod built with NeoForge and Java 21.
 Import the repository root as a Gradle project in IntelliJ IDEA.
 
-## Multiplayer prototype 0.17
+## Commercial gameplay prototype 0.22
+
+[0.22 综合试玩](docs/testing/Prototype-022.md) · [0.20 独立冻结](docs/testing/Prototype-020.md) · [设计索引](docs/design/README.md)
+
+Use the finance profile on loopback with a fresh `ve-prototype-022` overworld, the expedition data pack and `-Dve.prototype=0.22`. Open V → 商业 for expeditions, project procurement, freight, industry and city lots. The frozen 0.20 and earlier worlds require their matching builds. Gameplay and YAWP integration await manual testing.
+
+## Multiplayer prototype 0.17 (archived build only)
 
 [谈判与研发](docs/design/VE-Multiplayer-017.md) · [双人试玩与验证](docs/testing/Prototype-017.md)
 

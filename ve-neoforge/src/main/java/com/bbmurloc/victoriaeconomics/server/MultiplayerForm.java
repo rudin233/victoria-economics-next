@@ -18,7 +18,9 @@ final class MultiplayerForm {
 
     // Bound the LDLib string even on a densely occupied board. Only server snapshots are compressed.
     static String encode(Snapshot snapshot) {
-        String json = JSON.toJson(snapshot);
+        return pack(JSON.toJson(snapshot));
+    }
+    static String pack(String json) {
         if (json.length() < 16000) return json;
         var buffer = new java.io.ByteArrayOutputStream();
         try (var zip = new java.util.zip.DeflaterOutputStream(buffer)) {
@@ -30,12 +32,15 @@ final class MultiplayerForm {
     }
 
     static Snapshot decode(String value) {
-        if (!value.startsWith("!")) return JSON.fromJson(value,Snapshot.class);
+        return unpack(value,Snapshot.class);
+    }
+    static <T> T unpack(String value,Class<T> type) {
+        if (!value.startsWith("!")) return JSON.fromJson(value,type);
         var bytes = new java.io.ByteArrayInputStream(Base64.getDecoder().decode(value.substring(1)));
         try (var zip = new java.util.zip.InflaterInputStream(bytes)) {
             byte[] json = zip.readNBytes(262145);
             if (json.length > 262144) throw new IllegalArgumentException("Oversize economy snapshot");
-            return JSON.fromJson(new String(json,java.nio.charset.StandardCharsets.UTF_8),Snapshot.class);
+            return JSON.fromJson(new String(json,java.nio.charset.StandardCharsets.UTF_8),type);
         } catch (java.io.IOException failure) {
             throw new java.io.UncheckedIOException(failure);
         }

@@ -8,6 +8,7 @@ import com.bbmurloc.victoriaeconomics.inventory.Inventory;
 import com.bbmurloc.victoriaeconomics.settlement.Settlement;
 import com.bbmurloc.victoriaeconomics.inventory.Inventory.Key;
 import com.bbmurloc.victoriaeconomics.prototype.Prototype;
+import com.bbmurloc.victoriaeconomics.prototype.City;
 import com.bbmurloc.victoriaeconomics.prototype.Prototype.Action;
 import com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository.Share;
 import com.bbmurloc.victoriaeconomics.prototype.Scenario.Sector;
@@ -38,7 +39,7 @@ class PrototypeTest {
     @TempDir Path dir;
     final UUID alice = UUID.randomUUID(), bob = UUID.randomUUID();
 
-    boolean integrated;
+    boolean integrated, commercial;
     final class World implements AutoCloseable {
         final SqliteDatabase db = SqliteDatabase.openPrototype(dir.resolve("world.sqlite"));
         final ActorService actors = new ActorService(new SqliteActors(db));
@@ -47,8 +48,9 @@ class PrototypeTest {
         final Inventory inventory = new Inventory(actors, goods, new SqliteInventory(db));
         final Settlement settlement = new Settlement(actors, funds, inventory, goods, new SqliteSettlement(db));
         final java.util.Set<Site> sites = new java.util.HashSet<>();
-        final Prototype game = new Prototype(new SqlitePrototype(db), actors, funds, inventory, settlement,
-                integrated ? sites::contains : null);
+        City.Survey survey=City.Survey.CLOSED;
+        final Prototype game = new Prototype(new SqlitePrototype(db,commercial), actors, funds, inventory, settlement,
+                integrated ? sites::contains : null,()->survey);
         long interruptAfter = -1;
         final EconomicScheduler scheduler = new EconomicScheduler(db, new SqliteEconomicTimeStore(db),
                 Map.of(Prototype.CYCLE, new EconomicScheduler.Handler(1,(tx, occurrence) -> {
@@ -147,7 +149,11 @@ class PrototypeTest {
                     long dividends = r.shares().stream().mapToLong(Share::dividends).sum();
                     long wip = r.batch() == null ? 0 : r.batch().inputCost();
                     assertThat(r.cash().total()).isEqualTo(capital + c.operatingCash() - dividends - fixed - pendingFixed - c.retired());
-                    assertThat(r.cash().reserved()).isEqualTo(r.batch() == null ? 0 : r.batch().payroll());
+                    long pendingOre = commercial ? db.currentWrite().query("""
+                            SELECT coalesce(sum(units*price),0) FROM p18_ore
+                            WHERE firm=? AND state IN ('PREPARED','REVIEW')
+                            """, row -> row.getLong(1), company.number).getFirst() : 0;
+                    assertThat(r.cash().reserved()).isEqualTo(pendingOre + (r.batch() == null ? 0 : r.batch().payroll()));
                     assertThat(r.cash().total() + c.materials() + c.finished() + wip + fixed + inbound)
                             .isEqualTo(capital + c.profit() - dividends);
                 }

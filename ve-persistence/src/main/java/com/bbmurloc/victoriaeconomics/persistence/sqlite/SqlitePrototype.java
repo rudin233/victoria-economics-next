@@ -10,10 +10,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public final class SqlitePrototype extends SqliteMultiplayer implements PrototypeRepository {
+public final class SqlitePrototype extends SqliteCommerce implements PrototypeRepository {
     private final SqliteDatabase database;
 
-    public SqlitePrototype(SqliteDatabase database) { this.database = database; }
+    private final boolean commercial;
+    public SqlitePrototype(SqliteDatabase database) { this(database,false); }
+    public SqlitePrototype(SqliteDatabase database, boolean commercial) {
+        this.database = database;
+        this.commercial = commercial;
+    }
+    @Override public boolean commercialMode() { return commercial; }
     @Override SqliteUnitOfWork db() { return database.currentWrite(); }
 
     @Override public Optional<Region> region() {

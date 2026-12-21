@@ -173,6 +173,16 @@ public final class Inventory {
         change(tx, before, Math.addExact(before.total(), quantity), before.reserved(), movement, operation);
     }
 
+    /** Trusted isolated sale only. The prepared quote holds the space until this same transaction closes it. */
+    public void receiveOre(Execution tx, Key target, UUID operation, long quantity) {
+        positive(quantity);
+        if (actors.requireActive(target.owner()).kind()!=Kind.ENTERPRISE || quantity>64 ||
+                !("ve:raw_iron".equals(target.good()) || "ve:coal".equals(target.good())))
+            throw new IllegalArgumentException("Invalid ore delivery");
+        var before=position(target);
+        change(tx,before,Math.addExact(before.total(),quantity),before.reserved(),"ORE_RECEIPT",operation);
+    }
+
     public void finalizeWithdrawal(Execution tx, Key source, UUID operation, long quantity) {
         Hold hold = requireHold(source, Purpose.WITHDRAWAL, operation, quantity);
         var before = position(source);

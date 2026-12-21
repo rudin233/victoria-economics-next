@@ -10,7 +10,7 @@ import java.sql.SQLException;
 import java.util.*;
 import java.util.stream.Collectors;
 
-abstract class SqliteMultiplayer extends SqliteGovernance implements Negotiations.Port, Research.Port, ArrowAuction.Port {
+abstract class SqliteMultiplayer extends SqliteGovernance implements OreTrade.Port, Negotiations.Port, Research.Port, ArrowAuction.Port {
     private static final String QUOTES = """
             SELECT q.*,s.actor sa,s.player sp,b.actor ba,b.player bp FROM p17_quote q
             JOIN m1_actor_grant s ON q.sg=s.id JOIN m1_actor_grant b ON q.bg=b.id
@@ -172,5 +172,41 @@ abstract class SqliteMultiplayer extends SqliteGovernance implements Negotiation
             return arrow;
         },player.toString());
         return Map.copyOf(result);
+    }
+
+    private static OreTrade.Deal oreRow(ResultSet r) throws SQLException {
+        return new OreTrade.Deal(r.getLong(1),uuid(r,"seller"),uuid(r,"owner"),r.getInt(4),uuid(r,"manager"),
+                uuid(r,"mandate"),r.getString(7),r.getInt(8),r.getLong(9),uuid(r,"proposer"),r.getInt(11),
+                OreTrade.State.valueOf(r.getString(12)),r.getString(13)==null?null:uuid(r,"operation"),r.getInt(14),r.getInt(15));
+    }
+    @Override public OreTrade.Deal ore(long id) {
+        return db().query("SELECT * FROM p18_ore WHERE id=?",SqliteMultiplayer::oreRow,id).stream()
+                .findFirst().orElseThrow(()->new IllegalArgumentException("staleQuote"));
+    }
+    @Override public List<OreTrade.Deal> ores(UUID player) {
+        return db().query("""
+                SELECT * FROM p18_ore WHERE seller=? OR (manager=? AND mandate IN
+                (SELECT id FROM m1_actor_grant WHERE revoked_sequence IS NULL))
+                ORDER BY (state IN ('DONE','CLOSED')),id DESC LIMIT 32
+                """,SqliteMultiplayer::oreRow,player.toString(),player.toString());
+    }
+    @Override public void save(OreTrade.Deal d) {
+        db().update("""
+                INSERT INTO p18_ore VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(id) DO UPDATE SET units=excluded.units,price=excluded.price,proposer=excluded.proposer,
+                version=excluded.version,state=excluded.state,operation=excluded.operation,slot=excluded.slot,original=excluded.original
+                """,d.id(),d.seller().toString(),d.owner().toString(),d.firm(),d.manager().toString(),d.mandate().toString(),
+                d.good(),d.units(),d.price(),d.proposer().toString(),d.version(),d.state().name(),
+                d.operation()==null?null:d.operation().toString(),d.slot(),d.original());
+    }
+    private static final String LOCKED = " FROM p18_ore WHERE state IN ('PREPARED','REVIEW') AND ";
+    @Override public long inbound(int firm,String good) {
+        return db().query("SELECT coalesce(sum(units),0)"+LOCKED+"firm=? AND good=?",r->r.getLong(1),firm,good).getFirst();
+    }
+    @Override public boolean oreLocked(int firm) {
+        return !db().query("SELECT id"+LOCKED+"firm=?",r->r.getLong(1),firm).isEmpty();
+    }
+    @Override public boolean blocked(UUID player) {
+        return !db().query("SELECT id"+LOCKED+"seller=?",r->r.getLong(1),player.toString()).isEmpty();
     }
 }

@@ -1,0 +1,3 @@
+CREATE TABLE p21_link (
+    seller INTEGER NOT NULL, buyer INTEGER NOT NULL, version INTEGER NOT NULL, partner INTEGER NOT NULL, state TEXT NOT NULL, PRIMARY KEY(seller,buyer)
+) STRICT;

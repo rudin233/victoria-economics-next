@@ -1,0 +1,5 @@
+CREATE TABLE p19_project (
+    id INTEGER PRIMARY KEY, buyer INTEGER NOT NULL REFERENCES p01_company(number),
+    mandate TEXT NOT NULL REFERENCES m1_actor_grant(id), material TEXT NOT NULL, units INTEGER NOT NULL,
+    tools INTEGER NOT NULL, budget INTEGER NOT NULL, version INTEGER NOT NULL, signed INTEGER NOT NULL, state TEXT NOT NULL
+) STRICT;

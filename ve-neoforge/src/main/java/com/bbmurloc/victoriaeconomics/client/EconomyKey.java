@@ -24,6 +24,10 @@ public final class EconomyKey {
                     java.util.function.Consumer<com.bbmurloc.victoriaeconomics.prototype.HexBoard.Cell> click) {
                 return new ResearchCanvas(board,me,highlights,selected,width,height,click);
             }
+            public com.lowdragmc.lowdraglib2.gui.ui.UIElement plot(com.bbmurloc.victoriaeconomics.server.Plot plot,
+                    int width,int height,java.util.function.IntConsumer click) {
+                return new BusinessPlot(plot,width,height,click);
+            }
             public int width() { return Minecraft.getInstance().getWindow().getGuiScaledWidth(); }
             public int height() { return Minecraft.getInstance().getWindow().getGuiScaledHeight(); }
             public int pixels(String text) { return Minecraft.getInstance().font.width(text); }

@@ -33,9 +33,10 @@ public final class EconomyWindow {
     int viewport;
     private int ticks;
     private MultiplayerPanel panel;
+    private TradeDesk desk;
     private boolean polling;
     private boolean writing;
-    private String refreshAction() { return page >= 8 ? panel.read(page) : "refresh"; }
+    private String refreshAction() { return page==10 ? "X:read" : page >= 8 ? panel.read(page) : "refresh"; }
 
     void preview(String action, String description) {
         if (busy) return;
@@ -54,6 +55,7 @@ public final class EconomyWindow {
         int width();
         int height();
         int pixels(String text);
+        UIElement plot(Plot plot,int width,int height,java.util.function.IntConsumer click);
         UIElement board(com.bbmurloc.victoriaeconomics.prototype.HexBoard board, UUID me,
                         java.util.Set<com.bbmurloc.victoriaeconomics.prototype.HexBoard.Cell> highlights,
                         com.bbmurloc.victoriaeconomics.prototype.HexBoard.Cell selected, int width, int height,
@@ -99,7 +101,7 @@ public final class EconomyWindow {
         int height = font == null ? 232 : Math.clamp(font.height() - 8, 232, 420);
         column = width - 100;
         viewport = height - 110;
-        if (client) panel = new MultiplayerPanel(this);
+        if (client) { panel = new MultiplayerPanel(this); desk = new TradeDesk(this,player.getUUID()); }
         var body = row(height).layout(s -> s.width(width).paddingAll(5))
                 .style(s -> s.background(new ColorRectTexture(0xfa102331)));
         var nav = new UIElement().layout(s -> s.width(71));
@@ -110,7 +112,7 @@ public final class EconomyWindow {
                 refresh();
             }
         });
-        nav.addChild(new Label().setValue(Component.literal("§6VE  /  §f◆")));
+        nav.addChild(button("commerce",68,() -> { if(client) commerce(); }).layout(s -> s.height(14)));
         for (int i = 0; i < PAGES.length; i++) {
             int tab = i;
             nav.addChild(button(PAGES[i], 68, () -> {
@@ -159,6 +161,7 @@ public final class EconomyWindow {
             snapshot.addListener(value -> {
                 if (value.isEmpty()) return;
                 polling = false;
+                if (page==10 && value.contains("\n$")) desk.receive(value.substring(value.indexOf("\n$")+2));
                 if (page >= 8 && value.contains("\n@")) {
                     panel.receive(value.substring(value.indexOf("\n@") + 2));
                     if (writing) panel.done();
@@ -209,7 +212,7 @@ public final class EconomyWindow {
                 notice(Component.empty().append(tr(result[1])).append(" ").append(message(result[2])));
         }
         if (page >= 8) {
-            panel.draw(page);
+            if(page==10) desk.draw(); else panel.draw(page);
             return;
         }
         var heading = row(15);
@@ -235,6 +238,13 @@ public final class EconomyWindow {
             if (cells[1].equals("chart")) {
                 chart(cells[2]);
                 continue;
+            }
+            if(cells[1].equals("units") && cells[0].equals("equity")) {
+                var parts=cells[2].split(" / ");
+                long mine=Long.parseLong(parts[0]),others=Long.parseLong(parts[1])-mine;
+                rows.addScrollViewChild(font.plot(new Plot(Plot.Kind.SHARE,java.util.List.of(mine,others),
+                        java.util.List.of(tr("self").getString()+" "+mine,tr("others").getString()+" "+others),
+                        java.util.List.of()),column,48,index->{}));
             }
             String title = tr(cells[1]).getString();
             String value = cells[1].equals("plan") ? message(cells[2]).getString() : cells[2];
@@ -289,12 +299,20 @@ public final class EconomyWindow {
         UUID recipient = target == null || target instanceof FakePlayer ? null : target.getUUID();
         int district = district(sp.getBlockX(), sp.getBlockZ());
         var site = form.startsWith("INSTALL|") ? ProductionSites.latest(sp) : null;
-        app.runtime().submit(tx -> EconomyForm.apply(app.prototype(), tx, player, form, site, district, recipient)).whenComplete((result, error) ->
+        java.util.concurrent.CompletableFuture<String> task;
+        try {
+            if(parts[0].startsWith("X:")) task=Commerce.request(app,sp,parts,()->current(sp));
+            else task=app.runtime().submit(tx -> EconomyForm.apply(app.prototype(), tx, player, form, site, district, recipient))
+                    .thenApply(r->r.result());
+        } catch(IllegalArgumentException invalid) {
+            task=java.util.concurrent.CompletableFuture.failedFuture(invalid);
+        }
+        task.whenComplete((result, error) ->
                 server.execute(() -> {
                     busy = false;
                     if (!current(sp)) return;
                     String response;
-                    if (error == null) response = EconomyForm.success(result.result());
+                    if (error == null) response = EconomyForm.success(result);
                     else {
                         var cause = error instanceof java.util.concurrent.CompletionException ? error.getCause() : error;
                         if (cause instanceof NumberFormatException) response = "denied|Invalid number";
@@ -311,18 +329,11 @@ public final class EconomyWindow {
     }
 
     private void chart(String prices) {
-        var values = java.util.Arrays.stream(prices.split(",")).mapToLong(Long::parseLong).toArray();
-        long peak = java.util.Arrays.stream(values).max().orElseThrow();
-        var graph = row(38);
-        for (long value : values) {
-            int h = (int) Math.max(1, 34 * value / peak);
-            var column = new UIElement().layout(s -> s.width(12).height(36));
-            column.addChild(new UIElement().layout(s -> s.height(34 - h)));
-            column.addChild(new UIElement().layout(s -> s.width(10).height(h))
-                    .style(s -> s.background(new ColorRectTexture(0xff5cd5b7))));
-            graph.addChild(column);
-        }
-        rows.addScrollViewChild(graph);
+        var values=java.util.Arrays.stream(prices.split(",")).limit(32).map(Long::valueOf).toList();
+        if(values.size()<2) { field(tr("prices").getString(),tr("fewPrices").getString()); return; }
+        field(tr("prices").getString(),coins(values.getLast()));
+        rows.addScrollViewChild(font.plot(new Plot(Plot.Kind.PRICE,values,values.stream().map(Prototype::coins).toList(),
+                java.util.List.of()),column,54,i->notice(Component.literal(coins(values.get(i))))));
     }
 
     private String terms(String action) {
@@ -345,6 +356,7 @@ public final class EconomyWindow {
 
     private static Component message(String text) {
         return switch (text) {
+            case "roadMissing","landConflict","stalePlan","routeFull","coverage","buyerCash","sellerStock","buyerRoom","overBudget","physicalOnly","oreHand","oreLocked","campOnly" -> tr(text);
             case "badEdge", "disconnect", "bakeryOnly", "lockedMethod", "staleSale", "staleMap", "tradeAuthority",
                     "staleQuote", "unmet", "bidFloor", "bidCash" -> tr(text);
             case "Relocation terms" -> tr("moveRules");
@@ -428,7 +440,7 @@ public final class EconomyWindow {
         };
     }
 
-    private void notice(Component message) {
+    void notice(Component message) {
         status.clearAllScrollViewChildren();
         wrap(status, message.getString(), "§e", column);
     }
@@ -441,7 +453,7 @@ public final class EconomyWindow {
             wrap(rows, value, "", column);
             return;
         }
-        var line = row(15);
+        var line = row(17);
         var label = new Label().setValue(Component.literal("§b" + title));
         label.layout(s -> s.width(left));
         line.addChild(label);
@@ -467,4 +479,14 @@ public final class EconomyWindow {
         }
     }
 
+
+    void commerce() {
+        if(busy) return;
+        page=10;
+        pending=null;
+        data="";
+        desk.reset();
+        render();
+        refresh();
+    }
 }

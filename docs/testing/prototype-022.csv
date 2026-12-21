@@ -1,0 +1,4 @@
+run,stage,tick,supply_minor,seller_wheat,rival_wheat,buyer_wheat,bread_made,bread_sold,bread_left,wages_minor,purchases_minor,revenue_minor,profit_minor,west_plain,plain_east,west_east,bound_lots,installed,owner_shares
+VE22,ship,140,1270000,34,0,0,0,0,0,0,1380,0,0,80,30,30,2,1,20
+VE22,arrive,180,1270000,34,80,30,0,0,0,0,1380,0,0,0,0,0,2,1,20
+VE22,finish,220,1270000,34,80,0,10,5,5,600,1380,1300,310,0,0,0,2,1,20

@@ -52,11 +52,16 @@ public final class Prototype {
 
     public Prototype(PrototypeRepository store, ActorService actors, Accounting money, Inventory stock, Settlement trades,
                      java.util.function.Predicate<Site> sites) {
+        this(store,actors,money,stock,trades,sites,()->City.Survey.CLOSED);
+    }
+
+    public Prototype(PrototypeRepository store, ActorService actors, Accounting money, Inventory stock, Settlement trades,
+                     java.util.function.Predicate<Site> sites,java.util.function.Supplier<City.Survey> survey) {
         this.integrated = sites != null;
         this.store = store;
         this.actors = actors;
         this.money = money;
-        this.production = new Production(store, actors, money, stock, trades, sites);
+        this.production = new Production(store, actors, money, stock, trades, sites, survey);
         talks = new Negotiations(store, actors, money, production);
         research = new Research(store, actors, money);
     }
@@ -66,8 +71,17 @@ public final class Prototype {
         return research.auction.bid(tx,player,participant(tx,player),sale,round,lot,amount,request);
     }
 
+    public OreTrade ore(Execution tx, UUID player) {
+        require(store.commercialMode(), "Unavailable");
+        return new OreTrade(store,actors,money,production,player,participant(tx,player));
+    }
+
     public Handler handler() {
         return new Handler(1, (tx, occurrence) -> {
+            if (occurrence.schedule().id().startsWith("p20/arrival/")) {
+                production.arrival(tx,UUID.fromString(occurrence.schedule().payload()));
+                return Outcome.SUCCEEDED;
+            }
             production.pulse(tx);
             if (integrated) research.pulse(tx);
             return Outcome.SUCCEEDED;
@@ -108,13 +122,13 @@ public final class Prototype {
         store.save(new Region(player, null, false, treasury, residents, tx.at().tick(), 0, 0, 0));
         if (integrated) research.initialize(tx);
         tx.register(new EconomicSchedule(CYCLE, 1, CYCLE, 1, "plain", tx.at(), new EconomicDuration(PERIOD), 1, 1));
-        tx.recordIntent("p01/init", (integrated ? "Scenario17/" : "Scenario01/") + player + "/" + treasury + "/" + (integrated ? supply() : SUPPLY));
+        tx.recordIntent("p01/init", (integrated ? "Scenario22/" : "Scenario01/") + player + "/" + treasury + "/" + (integrated ? supply() : SUPPLY));
         return "平原区已初始化。两企各投入 200.00，个人余 600.00。用 /vep farm start 启动农场。";
     }
 
     private UUID register(Execution tx, Kind kind, String name) {
         UUID actor = actors.register(tx, SystemUse.REGISTRATION, kind, "p01/" + name,
-                integrated ? "isolated-prototype-0.17" : "isolated-prototype-0.1", UUID.randomUUID()).id();
+                integrated ? "isolated-prototype-0.22" : "isolated-prototype-0.1", UUID.randomUUID()).id();
         money.openOrganization(actor);
         return actor;
     }
@@ -247,6 +261,7 @@ public final class Prototype {
         switch (action) {
             case START, STOP -> {
                 boolean run = action == Action.START;
+                require(!run || !store.commercialMode() || f.sector != MINE && f.sector != PIT,"physicalOnly");
                 boolean active = store.active(f.actor).isPresent();
                 String status = run ? (active ? "生产中" : "下个周期尝试开工") : (active ? "本批完成后停产" : "已停产");
                 f.plan = new Plan(run, p.quote(), p.ceiling(), p.offering(), status);
@@ -378,7 +393,7 @@ public final class Prototype {
                 }
                 if (op == Plant.INSTALL) {
                     require(m.health() > 0, "Check site");
-                    require(site != null && site.type() == f.sector && district(site.x(), site.z()) == f.district && production.valid(site)
+                    require(site != null && site.type() == f.sector && district(site.x(), site.z()) == f.district && production.valid(site) && production.permits(number,site)
                             && all.stream().noneMatch(x -> site.equals(x.site())), "Check marker and space");
                     require(m.site() == null, "Remove first");
                 } else require(m.site() != null && site == null, "Not installed");
@@ -398,10 +413,17 @@ public final class Prototype {
     public List<Sale> history(int district, String good, int limit) { return store.history(district, good, limit); }
 
     public String order(Execution tx, UUID player, int number, int supplier, int quantity, long limit, UUID request) {
-        participant(tx, player);
+        return order(tx,player,number,supplier,quantity,limit,false,request);
+    }
+
+    public List<Freight.Edge> network() { return Freight.network(store); }
+
+    public String order(Execution tx, UUID player, int number, int supplier, int quantity, long limit, boolean via, UUID request) {
+        participant(tx,player);
         require(number != supplier && quantity > 0 && limit > 0 && limit <= MAX_QUOTE, "Order terms");
         Company buyer = commercial(number);
         Company seller = store.company(supplier);
+        require(!via || store.commercialMode() && buyer.district!=seller.district && seller.sector!=WORKS,"Order terms");
         actors.authorize(player, buyer.actor, Permission.MANAGE_PRODUCTION);
         return ActorService.playerRequest(player, request).apply(tx, "p06/order", () -> {
             if (seller.sector == WORKS) {
@@ -411,7 +433,7 @@ public final class Prototype {
             if (seller.district != buyer.district) {
                 require(buyer.sector.needs(seller.sector.good) || seller.sector == WORKS || buyer.sector == seller.sector,
                         "Import inputs or bread");
-                production.ship(tx, seller, buyer, quantity, limit, region().treasury());
+                production.ship(tx, seller, buyer, quantity, limit, region().treasury(),via);
             } else if (seller.sector == WORKS) {
                 UUID id = production.capital(tx, seller, buyer, limit);
                 store.save(new Machine(store.nextMachine(), number, null, seller.plan.quote(), 0, 100, 0, false));
@@ -424,7 +446,7 @@ public final class Prototype {
             store.save(seller);
             store.save(buyer);
             return "Filled";
-        }, number, supplier, quantity, limit);
+        }, number, supplier, quantity, limit,via);
     }
 
     public record Indicators(Local local, int employed, long savings, long ore, long coal) {}
@@ -593,4 +615,22 @@ public final class Prototype {
                 .mapToInt(f -> store.active(f.actor).map(Batch::workers).orElse(0)).sum();
     }
 
+
+    public Projects projects(Execution tx,UUID player) {
+        require(store.commercialMode(),"Unavailable");
+        participant(tx,player);
+        return new Projects(store,production,money,actors,player);
+    }
+
+    public Industry industry(Execution tx,UUID player) {
+        require(store.commercialMode(),"Unavailable");
+        participant(tx,player);
+        return new Industry(store,actors,player);
+    }
+
+    public City city(Execution tx,UUID player) {
+        require(store.commercialMode(),"Unavailable");
+        return new City(store,actors,money,player,participant(tx,player),production.survey);
+    }
+    public List<City.Lot> titles() { return City.lots(store); }
 }

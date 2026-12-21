@@ -77,6 +77,7 @@ public final class Governance {
     }
 
     private void replace(Execution tx, Company f, Proposal proposal) {
+        if (store.commercialMode() && store.oreLocked(f.number)) throw new IllegalArgumentException("oreLocked");
         String basis = "p12/resolution/" + proposal.id();
         for (var grant : store.mandates(f.actor))
             actors.revoke(tx, SystemUse.AUTHORITY_ADMINISTRATION, grant.id(), basis, UUID.randomUUID());

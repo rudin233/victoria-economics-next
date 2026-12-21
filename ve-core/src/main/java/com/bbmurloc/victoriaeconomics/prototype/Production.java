@@ -19,7 +19,7 @@ final class Production {
     private final PrototypeRepository store;
     private final ActorService actors;
     private final Accounting money;
-    private final Inventory stock;
+    final Inventory stock;
     private final Settlement market;
     private final java.util.function.Predicate<Site> sites;
 
@@ -169,6 +169,7 @@ final class Production {
         if (!firm.plan.running()) return waitFor(firm, "已停产");
         Sector s = firm.sector;
         if (!Research.permits(store, firm, firm.method, tx.at().tick())) return waitFor(firm, "lockedMethod");
+        if (store.commercialMode() && (s == MINE || s == PIT)) return waitFor(firm,"physicalOnly");
         int workers = firm.workers() * lines, input = firm.input() * lines, output = firm.output() * lines;
         var district = REGIONS.get(firm.district);
 
@@ -197,7 +198,7 @@ final class Production {
                 long missing = part.getValue() - available(firm.actor, good);
                 long desired = Math.max(missing, firm.policy.reserve() - stock.position(key(firm.actor, good)).total());
                 if (desired <= 0) continue;
-                long room = FARM.capacity - stock.position(key(firm.actor, good)).total();
+                long room = FARM.capacity - occupied(firm,good);
                 if (room < missing) return waitFor(firm, "Await shipment");
                 boolean expensive = false;
                 long remaining = Math.min(room, desired);
@@ -251,7 +252,7 @@ final class Production {
 
     String purchase(Execution tx, Company farm, Company bakery, long quantity, long limit, long payroll) {
         if (farm.district != bakery.district) return "Use import";
-        if (quantity <= 0 || quantity > FARM.capacity - stock.position(key(bakery.actor, farm.sector.good)).total()) return "原料仓容量不足";
+        if (quantity <= 0 || quantity > FARM.capacity - occupied(bakery,farm.sector.good)) return "原料仓容量不足";
         if (!canTrade(farm, bakery.actor, PROCUREMENT)) return "交易权限受限";
         if (farm.plan.quote() > limit) return "麦价高于采购上限";
         if (quantity > available(farm.actor, farm.sector.good)) return "农场小麦不足";
@@ -261,18 +262,26 @@ final class Production {
         return null;
     }
 
+    private long occupied(Company f,String good) {
+        return stock.position(key(f.actor,good)).total() + (store.commercialMode() ? store.inbound(f.number,good) : 0);
+    }
+
     boolean room(Company buyer, String good, long quantity) {
-        return quantity <= FARM.capacity - stock.position(key(buyer.actor, good)).total();
+        return quantity <= FARM.capacity - occupied(buyer,good);
     }
 
     UUID deliver(Execution tx, Company farm, Company bakery, long quantity, long amount) {
         UUID settlement = sell(tx, farm, bakery.actor, PROCUREMENT, quantity, amount);
+        expense(tx,bakery,farm.sector.good,amount);
+        return settlement;
+    }
+
+    void expense(Execution tx, Company bakery, String good, long amount) {
         store.observe(bakery.number, tx.at().tick(), Operations.expense(amount, 0));
-        if (farm.sector == PIT) bakery.fuelCost = addExact(bakery.fuelCost, amount);
+        if (good.equals(COAL)) bakery.fuelCost = addExact(bakery.fuelCost, amount);
         var c = bakery.costs;
         bakery.costs = new Costs(addExact(c.materials(), amount), c.finished(), c.revenue(), c.cogs(),
                 c.wages(), addExact(c.purchases(), amount), c.loss(), c.retired());
-        return settlement;
     }
 
     boolean canTrade(Company seller, UUID buyer, UUID agent) {
@@ -331,7 +340,7 @@ final class Production {
         long capacity = seller.sector == buyer.sector ? buyer.sector.capacity : FARM.capacity;
         if (landed > money.account(buyer.actor).available() - buyer.policy.cash()) throw new IllegalArgumentException("Cash floor");
         if (hops == 0 || seller.plan.quote() + hops * FREIGHT > limit
-                || units > capacity - incoming - stock.position(target).total()
+                || units > capacity - incoming - occupied(buyer,good)
                 || store.cargo().stream().filter(x -> x.buyer() == buyer.number).count() >= MAX_SHIPMENTS)
             throw new IllegalArgumentException("Check landed price or capacity");
         UUID id = sell(tx, seller, buyer.actor, PROCUREMENT, units);

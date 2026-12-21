@@ -53,7 +53,7 @@ final class M1Commands {
         var account = new Accounting(actors, new SqliteAccounting(database), prototype);
         var stock = new Inventory(actors, goods, new SqliteInventory(database));
         var trades = new Settlement(actors, account, stock, goods, new SqliteSettlement(database));
-        var scenario = prototype ? new Prototype(new SqlitePrototype(database), actors, account, stock, trades, ProductionSites::valid) : null;
+        var scenario = prototype ? new Prototype(new SqlitePrototype(database,true), actors, account, stock, trades, ProductionSites::valid) : null;
         return new Ledger(actors, account, stock, trades, goods, scenario);
     }
 

@@ -90,6 +90,7 @@ final class MultiplayerPanel {
         var item = data.quotes().stream().filter(v -> v.quote().id()==selected).findFirst();
         if (item.isPresent()) { detail(item.get()); return; }
         if (creating) { draft(); return; }
+        line().addChild(button("physical",w.column,w::commerce));
         heading("talks");
         for (var view : data.quotes()) {
             var q = view.quote();

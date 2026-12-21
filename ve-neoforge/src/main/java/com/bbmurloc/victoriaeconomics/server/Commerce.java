@@ -1,0 +1,103 @@
+package com.bbmurloc.victoriaeconomics.server;
+
+import com.bbmurloc.victoriaeconomics.accounting.Money;
+import com.bbmurloc.victoriaeconomics.prototype.*;
+import com.bbmurloc.victoriaeconomics.prototype.OreTrade.*;
+import com.bbmurloc.victoriaeconomics.time.EconomicScheduler.Execution;
+import java.util.*;
+import java.util.concurrent.*;
+import net.minecraft.SharedConstants;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.LevelResource;
+import static com.bbmurloc.victoriaeconomics.prototype.Prototype.coins;
+import static com.bbmurloc.victoriaeconomics.prototype.Scenario.*;
+
+final class Commerce {
+    private Commerce() {}
+    record Firm(int id,String name,Sector sector,int district,boolean mine,long price,long available) {}
+    record Page(long tick,String generation,Hand hand,List<Firm> firms,List<View> deals) {}
+
+    private static Hand sample(ServerPlayer p) {
+        var stack=p.getMainHandItem();
+        String good=stack.is(Items.RAW_IRON)?ORE:stack.is(Items.COAL)?COAL:"";
+        return new Hand(good,p.getInventory().selected,stack.getCount(),Expedition.gate(p) &&
+                p.isAlive() && !p.isCreative() && !p.isSpectator() && !p.hasDisconnected()
+                && p.containerMenu.getCarried().isEmpty() && stack.getComponentsPatch().isEmpty());
+    }
+
+    static CompletableFuture<String> request(M1Commands.Application app,ServerPlayer p,String[] fields,
+                                              java.util.function.BooleanSupplier current) {
+        var game=app.prototype();
+        var server=p.getServer();
+        var who=p.getUUID();
+        String[] cmd=fields[0].split(":");
+        UUID request=UUID.fromString(fields[5]);
+        Hand hand=sample(p);
+        String gen=Expedition.status();
+        if(cmd.length<2) throw new IllegalArgumentException("Order terms");
+        if(cmd[1].equals("travel")) {
+            if(!Expedition.travel(p)) throw new IllegalArgumentException("campOnly");
+            return CompletableFuture.completedFuture("");
+        }
+        if(cmd[1].equals("deliver")) {
+            return app.runtime().submit(tx -> game.ore(tx,who).prepare(tx,num(cmd,2),integer(cmd,3),hand,request))
+                    .thenCompose(receipt -> CompletableFuture.supplyAsync(()->receipt.result().map(d->
+                            apply(p,d,current)).orElse(Result.UNCHANGED),server).thenCompose(result ->
+                            app.runtime().submit(tx -> {
+                                receipt.result().ifPresent(d -> game.ore(tx,who).finish(tx,d,result));
+                                return page(game,tx,who,new Hand("",-1,0,false),gen);
+                            }).thenApply(r->r.result())));
+        }
+        return app.runtime().submit(tx -> {
+            var ore=game.ore(tx,who);
+            int firm=Integer.parseInt(fields[1]);
+            switch(cmd[1]) {
+                case "read" -> {}
+                case "sell" -> ore.offer(tx,hand,firm,Integer.parseInt(fields[3]),Money.parse(fields[2]).minor(),request);
+                default -> {
+                    boolean counter=cmd[1].equals("counter");
+                    ore.reply(tx,num(cmd,2),integer(cmd,3),cmd[1],counter?Integer.parseInt(fields[3]):0,
+                            counter?Money.parse(fields[2]).minor():0,request);
+                }
+            }
+            return page(game,tx,who,hand,gen);
+        }).thenApply(r->r.result());
+    }
+    static long num(String[] cmd,int i) {
+        if(i>=cmd.length) throw new IllegalArgumentException("Order terms");
+        return Long.parseLong(cmd[i]);
+    }
+    static int integer(String[] cmd,int i) { return Math.toIntExact(num(cmd,i)); }
+
+    private static Result apply(ServerPlayer p,Deal d,java.util.function.BooleanSupplier current) {
+        if(!current.getAsBoolean() || !sample(p).equals(new Hand(d.good(),d.slot(),d.original(),true)))
+            return Result.UNCHANGED;
+        try {
+            var next=p.getMainHandItem().copy();
+            next.shrink(d.units());
+            var expected=next.isEmpty()?null:(CompoundTag)next.save(p.registryAccess());
+            var inv=p.getInventory();
+            inv.setItem(d.slot(),next.copy());
+            inv.setChanged();
+            p.getPersistentData().putString(PlayerItemSnapshot.MARKER,d.operation().toString());
+            var server=p.getServer();
+            server.playerDataStorage.save(p);
+            p.inventoryMenu.broadcastChanges();
+            if(ItemStack.matches(next,inv.getItem(d.slot())) && PlayerItemSnapshot.matches(
+                    server.getWorldPath(LevelResource.PLAYER_DATA_DIR),p.getUUID(),d.operation(),
+                    SharedConstants.getCurrentVersion().getDataVersion().getVersion(),d.slot(),expected)) return Result.VERIFIED;
+        } catch(Exception error) {
+            com.mojang.logging.LogUtils.getLogger().error("Ore evidence unavailable {}",d.operation(),error);
+        }
+        return Result.UNKNOWN;
+    }
+    static String page(Prototype game,Execution tx,UUID player,Hand hand,String gen) {
+        var firms=game.companies().stream().filter(f->!f.local()).map(f->new Firm(f.number,f.name,f.sector,
+                f.district,player.equals(game.manager(f)),f.plan().quote(),game.available(f,f.sector.good))).toList();
+        var page=new Page(tx.at().tick(),gen,hand,firms,game.ore(tx,player).list(hand));
+        return "$"+MultiplayerForm.pack(MultiplayerForm.JSON.toJson(page));
+    }
+}

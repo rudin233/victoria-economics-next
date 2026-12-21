@@ -66,6 +66,11 @@ public final class Prototype {
         return research.auction.bid(tx,player,participant(tx,player),sale,round,lot,amount,request);
     }
 
+    public OreTrade ore(Execution tx, UUID player) {
+        require(store.commercialMode(), "Unavailable");
+        return new OreTrade(store,actors,money,production,player,participant(tx,player));
+    }
+
     public Handler handler() {
         return new Handler(1, (tx, occurrence) -> {
             production.pulse(tx);
@@ -108,13 +113,13 @@ public final class Prototype {
         store.save(new Region(player, null, false, treasury, residents, tx.at().tick(), 0, 0, 0));
         if (integrated) research.initialize(tx);
         tx.register(new EconomicSchedule(CYCLE, 1, CYCLE, 1, "plain", tx.at(), new EconomicDuration(PERIOD), 1, 1));
-        tx.recordIntent("p01/init", (integrated ? "Scenario17/" : "Scenario01/") + player + "/" + treasury + "/" + (integrated ? supply() : SUPPLY));
+        tx.recordIntent("p01/init", (integrated ? "Scenario20/" : "Scenario01/") + player + "/" + treasury + "/" + (integrated ? supply() : SUPPLY));
         return "平原区已初始化。两企各投入 200.00，个人余 600.00。用 /vep farm start 启动农场。";
     }
 
     private UUID register(Execution tx, Kind kind, String name) {
         UUID actor = actors.register(tx, SystemUse.REGISTRATION, kind, "p01/" + name,
-                integrated ? "isolated-prototype-0.17" : "isolated-prototype-0.1", UUID.randomUUID()).id();
+                integrated ? "isolated-prototype-0.20" : "isolated-prototype-0.1", UUID.randomUUID()).id();
         money.openOrganization(actor);
         return actor;
     }
@@ -247,6 +252,7 @@ public final class Prototype {
         switch (action) {
             case START, STOP -> {
                 boolean run = action == Action.START;
+                require(!run || !store.commercialMode() || f.sector != MINE && f.sector != PIT,"physicalOnly");
                 boolean active = store.active(f.actor).isPresent();
                 String status = run ? (active ? "生产中" : "下个周期尝试开工") : (active ? "本批完成后停产" : "已停产");
                 f.plan = new Plan(run, p.quote(), p.ceiling(), p.offering(), status);

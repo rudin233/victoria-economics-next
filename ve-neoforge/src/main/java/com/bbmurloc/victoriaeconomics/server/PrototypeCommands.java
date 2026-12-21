@@ -45,7 +45,7 @@ final class PrototypeCommands {
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         var root = Commands.literal("vep").executes(ctx -> {
             ctx.getSource().sendSuccess(() -> Component.literal("""
-                    §6VE 0.17 | §f/vep ui §7经济管理 (V)
+                    §6VE 0.20 | §f/vep ui §7经济管理 (V)
                     §f/vep wage 企业号 1-5\n                    §f/vep init §7服主建场景   §f/vep status §7资金与就业
                     §f/vep join §7领取一次性测试资本（登录自动尝试）
                     §f/vep farm show §7农场   §f/vep bakery show §7面包厂
@@ -69,6 +69,10 @@ final class PrototypeCommands {
                     || !net.neoforged.fml.ModList.get().isLoaded("ldlib2")) return reject(source, "需要本人和 finance 配置");
             return EconomyWindow.open(player) ? 1 : 0;
         }));
+        root.then(Commands.literal("depths").requires(source -> source.hasPermission(2))
+                .executes(ctx -> reportDepths(ctx.getSource(),0))
+                .then(Commands.argument("generation",com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
+                        .executes(ctx -> reportDepths(ctx.getSource(),ctx.getArgument("generation",Integer.class)))));
         root.then(Commands.literal("rebuild").requires(s -> s.hasPermission(2) && allowsLocalSession(
                         s.getServer().getLocalIp(),s.getServer().getPlayerList().isUsingWhitelist()))
                 .executes(ctx -> submit(ctx,(p,tx,player) -> "不可逆！旧图归档，落子不退，取消本场竞拍。确认请执行 /vep rebuild confirm "
@@ -199,5 +203,11 @@ final class PrototypeCommands {
                 + "\n§b我的股份 " + r.mine().units() + "/" + units + "  出资 " + coins(r.mine().capital())
                 + "  累计所得 " + coins(r.mine().dividends())
                 + (p.offering() ? "\n§e本轮认购 " + NEW_UNITS + " 股 × " + coins(ISSUE_PRICE) + "，认购后共 " + (units + NEW_UNITS) + " 股" : "");
+    }
+
+    private static int reportDepths(CommandSourceStack source,int generation) {
+        String status=Expedition.admin(source.getServer(),generation);
+        source.sendSuccess(()->Component.literal(status),false);
+        return 1;
     }
 }

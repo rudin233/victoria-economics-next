@@ -33,9 +33,10 @@ public final class EconomyWindow {
     int viewport;
     private int ticks;
     private MultiplayerPanel panel;
+    private TradeDesk desk;
     private boolean polling;
     private boolean writing;
-    private String refreshAction() { return page >= 8 ? panel.read(page) : "refresh"; }
+    private String refreshAction() { return page==10 ? "X:read" : page >= 8 ? panel.read(page) : "refresh"; }
 
     void preview(String action, String description) {
         if (busy) return;
@@ -99,7 +100,7 @@ public final class EconomyWindow {
         int height = font == null ? 232 : Math.clamp(font.height() - 8, 232, 420);
         column = width - 100;
         viewport = height - 110;
-        if (client) panel = new MultiplayerPanel(this);
+        if (client) { panel = new MultiplayerPanel(this); desk = new TradeDesk(this,player.getUUID()); }
         var body = row(height).layout(s -> s.width(width).paddingAll(5))
                 .style(s -> s.background(new ColorRectTexture(0xfa102331)));
         var nav = new UIElement().layout(s -> s.width(71));
@@ -110,7 +111,7 @@ public final class EconomyWindow {
                 refresh();
             }
         });
-        nav.addChild(new Label().setValue(Component.literal("§6VE  /  §f◆")));
+        nav.addChild(button("commerce",68,() -> { if(client) commerce(); }).layout(s -> s.height(14)));
         for (int i = 0; i < PAGES.length; i++) {
             int tab = i;
             nav.addChild(button(PAGES[i], 68, () -> {
@@ -159,6 +160,7 @@ public final class EconomyWindow {
             snapshot.addListener(value -> {
                 if (value.isEmpty()) return;
                 polling = false;
+                if (page==10 && value.contains("\n$")) desk.receive(value.substring(value.indexOf("\n$")+2));
                 if (page >= 8 && value.contains("\n@")) {
                     panel.receive(value.substring(value.indexOf("\n@") + 2));
                     if (writing) panel.done();
@@ -209,7 +211,7 @@ public final class EconomyWindow {
                 notice(Component.empty().append(tr(result[1])).append(" ").append(message(result[2])));
         }
         if (page >= 8) {
-            panel.draw(page);
+            if(page==10) desk.draw(); else panel.draw(page);
             return;
         }
         var heading = row(15);
@@ -289,12 +291,20 @@ public final class EconomyWindow {
         UUID recipient = target == null || target instanceof FakePlayer ? null : target.getUUID();
         int district = district(sp.getBlockX(), sp.getBlockZ());
         var site = form.startsWith("INSTALL|") ? ProductionSites.latest(sp) : null;
-        app.runtime().submit(tx -> EconomyForm.apply(app.prototype(), tx, player, form, site, district, recipient)).whenComplete((result, error) ->
+        java.util.concurrent.CompletableFuture<String> task;
+        try {
+            if(parts[0].startsWith("X:")) task=Commerce.request(app,sp,parts,()->current(sp));
+            else task=app.runtime().submit(tx -> EconomyForm.apply(app.prototype(), tx, player, form, site, district, recipient))
+                    .thenApply(r->r.result());
+        } catch(IllegalArgumentException invalid) {
+            task=java.util.concurrent.CompletableFuture.failedFuture(invalid);
+        }
+        task.whenComplete((result, error) ->
                 server.execute(() -> {
                     busy = false;
                     if (!current(sp)) return;
                     String response;
-                    if (error == null) response = EconomyForm.success(result.result());
+                    if (error == null) response = EconomyForm.success(result);
                     else {
                         var cause = error instanceof java.util.concurrent.CompletionException ? error.getCause() : error;
                         if (cause instanceof NumberFormatException) response = "denied|Invalid number";
@@ -345,6 +355,7 @@ public final class EconomyWindow {
 
     private static Component message(String text) {
         return switch (text) {
+            case "physicalOnly","oreHand","oreLocked","campOnly" -> tr(text);
             case "badEdge", "disconnect", "bakeryOnly", "lockedMethod", "staleSale", "staleMap", "tradeAuthority",
                     "staleQuote", "unmet", "bidFloor", "bidCash" -> tr(text);
             case "Relocation terms" -> tr("moveRules");
@@ -467,4 +478,14 @@ public final class EconomyWindow {
         }
     }
 
+
+    void commerce() {
+        if(busy) return;
+        page=10;
+        pending=null;
+        data="";
+        desk.reset();
+        render();
+        refresh();
+    }
 }

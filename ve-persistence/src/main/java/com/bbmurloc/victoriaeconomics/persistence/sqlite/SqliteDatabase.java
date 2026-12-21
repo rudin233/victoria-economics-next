@@ -67,6 +67,8 @@ public final class SqliteDatabase implements TransactionRunner, AutoCloseable {
                 "/db/schema/prototype/p19_project.sql",
                 "/db/schema/prototype/p19_pack.sql",
                 "/db/schema/prototype/p20_route.sql",
+                "/db/schema/prototype/p21_plan.sql",
+                "/db/schema/prototype/p21_link.sql",
                 "/db/schema/prototype/arrow.sql");
         return open(path, schema, file -> SqliteConnections.open(file, false, false));
     }

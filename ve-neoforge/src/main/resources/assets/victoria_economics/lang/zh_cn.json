@@ -350,5 +350,16 @@
   "vep.direct": "直达 · 20 刻",
   "vep.via": "绕行 · 40 刻",
   "vep.prices": "成交价 · 币/股",
-  "vep.others": "其他"
+  "vep.others": "其他",
+  "vep.industry": "园区",
+  "vep.stalePlan": "计划、授权或连接已变化，请刷新",
+  "vep.window21": "意向净额 / 20 刻，负值为缺口",
+  "vep.guide21": "点企业切换。↑预计供应 ×，↓计划采购 #。图示匹配前五家，连线不交货，成交请到谈判。",
+  "vep.plan21": "发布或更新招商计划",
+  "vep.fuel21": "改为申报煤需求",
+  "vep.actual21": "现货 @单价 / 累计产出",
+  "vep.invite": "发出合作邀请",
+  "vep.cooperate": "同意合作",
+  "vep.decline": "拒绝邀请",
+  "vep.disconnect21": "结束联系"
 }

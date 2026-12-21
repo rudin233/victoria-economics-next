@@ -616,4 +616,10 @@ public final class Prototype {
         participant(tx,player);
         return new Projects(store,production,money,actors,player);
     }
+
+    public Industry industry(Execution tx,UUID player) {
+        require(store.commercialMode(),"Unavailable");
+        participant(tx,player);
+        return new Industry(store,actors,player);
+    }
 }

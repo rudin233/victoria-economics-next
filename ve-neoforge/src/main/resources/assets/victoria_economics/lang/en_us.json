@@ -350,5 +350,16 @@
   "vep.direct": "Direct · 20 t",
   "vep.via": "Via third region · 40 t",
   "vep.prices": "Price · coins/share",
-  "vep.others": "Others"
+  "vep.others": "Others",
+  "vep.industry": "Industry",
+  "vep.stalePlan": "Refresh plans and permissions",
+  "vep.window21": "Planned net / 20 ticks, negative = gap",
+  "vep.guide21": "Select firm. ↑ supply ×, ↓ demand #. First five matches. Use Talks to trade.",
+  "vep.plan21": "Publish / update plans",
+  "vep.fuel21": "Declare coal demand",
+  "vep.actual21": "Spot @price / made to date",
+  "vep.invite": "Invite partner",
+  "vep.cooperate": "Agree to cooperate",
+  "vep.decline": "Decline",
+  "vep.disconnect21": "End contact"
 }

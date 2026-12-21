@@ -246,4 +246,40 @@ class CommercialTest {
         w.tick(20);
         assertThat(w.call(tx->w.game.report(tx,c,bakery)).batch()).isNotNull();
     }
+
+    long plan(UUID player,int f,long version,int supply,int need) throws Exception {
+        return Long.parseLong(w.call(tx->w.game.industry(tx,player).publish(tx,f,version,supply,need,false,id())));
+    }
+    Industry.Board board(UUID player) throws Exception {
+        return w.call(tx->w.game.industry(tx,player).board(0));
+    }
+    @Test void independentIntentionsAndRealOrder() throws Exception {
+        int mill=smelt(),one=found(c,WORKS,0),two=found(d,WORKS,0);
+        long x=plan(b,mill,0,40,0),y=plan(c,one,0,1,30);
+        plan(d,two,0,1,20);
+        assertThat(board(a).balance(INGOT)).isEqualTo(-10);
+        int three=found(a,WORKS,0);
+        plan(a,three,0,0,20);
+        assertThat(board(d).balance(INGOT)).isEqualTo(-30);
+        assertThatThrownBy(()->plan(a,mill,x,10,0)).isInstanceOf(Exception.class);
+        assertThatThrownBy(()->plan(b,mill,0,10,0)).hasCauseInstanceOf(IllegalArgumentException.class);
+        long version=Long.parseLong(w.call(tx->w.game.industry(tx,b).link(tx,mill,one,x,y,0,"invite",id())));
+        assertThat(board(d).links()).isEmpty();
+        restart();
+        w.call(tx->w.game.industry(tx,c).link(tx,one,mill,y,x,version,"cooperate",id()));
+        assertThat(board(b).links()).isEqualTo(board(c).links()).hasSize(1);
+        assertThat(available(mill,INGOT)).isEqualTo(18);
+        assertThat(available(one,INGOT)).isZero();
+        long quote=Long.parseLong(w.call(tx->w.game.talks(tx,b).offer(tx,b,mill,one,10,130,id())));
+        for(UUID actor:List.of(c,c,b)) {
+            var op=actor==c && w.call(tx->w.game.talks(tx,c).list(c,Long.MAX_VALUE).getFirst().quote().state())
+                    ==Negotiations.State.OFFERED?Negotiations.Reply.ACCEPT:Negotiations.Reply.SIGN;
+            w.call(tx->w.game.talks(tx,actor).reply(tx,actor,quote,1,op,0,0,id()));
+        }
+        assertThat(available(one,INGOT)).isEqualTo(10);
+        plan(c,one,y,0,0);
+        assertThat(board(b).balance(INGOT)).isZero();
+        assertThat(board(b).links()).isEmpty();
+        w.reconcile();
+    }
 }

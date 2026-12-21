@@ -4,7 +4,7 @@ import com.bbmurloc.victoriaeconomics.prototype.*;
 import com.bbmurloc.victoriaeconomics.prototype.Projects.*;
 import java.util.*;
 
-abstract class SqliteCommerce extends SqliteMultiplayer implements Freight.Port, Projects.Port {
+abstract class SqliteCommerce extends SqliteMultiplayer implements Industry.Port, Freight.Port, Projects.Port {
     @Override public List<Project> projects() {
         return db().query("SELECT * FROM p19_project ORDER BY (state='OPEN') DESC,id DESC LIMIT 32",
                 r->new Project(r.getLong(1),r.getInt(2),UUID.fromString(r.getString(3)),r.getString(4),r.getInt(5),
@@ -41,5 +41,22 @@ abstract class SqliteCommerce extends SqliteMultiplayer implements Freight.Port,
     }
     @Override public void route(UUID shipment,int edge) {
         db().update("INSERT INTO p20_route VALUES(?,?)",shipment.toString(),edge);
+    }
+
+    @Override public List<Industry.Plan> plans() {
+        return db().query("SELECT * FROM p21_plan ORDER BY firm",r->new Industry.Plan(r.getInt(1),
+                UUID.fromString(r.getString(2)),r.getLong(3),r.getInt(4),r.getInt(5),r.getBoolean(6)));
+    }
+    @Override public List<Industry.Link> links() {
+        return db().query("SELECT * FROM p21_link ORDER BY seller,buyer",
+                r->new Industry.Link(r.getInt(1),r.getInt(2),r.getLong(3),r.getInt(4),r.getString(5)));
+    }
+    @Override public void save(Industry.Plan p) {
+        db().update("DELETE FROM p21_link WHERE seller=? OR buyer=?",p.firm(),p.firm());
+        db().update("INSERT OR REPLACE INTO p21_plan VALUES(?,?,?,?,?,?)",p.firm(),p.mandate().toString(),
+                p.version(),p.supply(),p.demand(),p.fuel()?1:0);
+    }
+    @Override public void save(Industry.Link l) {
+        db().update("INSERT OR REPLACE INTO p21_link VALUES(?,?,?,?,?)",l.seller(),l.buyer(),l.version(),l.partner(),l.state());
     }
 }

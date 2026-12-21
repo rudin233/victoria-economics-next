@@ -17,8 +17,8 @@ import static com.bbmurloc.victoriaeconomics.prototype.Scenario.*;
 
 final class Commerce {
     private Commerce() {}
-    record Firm(int id,String name,Sector sector,int district,boolean mine,long price,long available) {}
-    record Page(long tick,String generation,Hand hand,List<Firm> firms,List<View> deals,List<Projects.View> projects,List<Freight.Edge> network) {}
+    record Firm(int id,String name,Sector sector,int district,boolean mine,long price,long available,long made) {}
+    record Page(long tick,String generation,Hand hand,List<Firm> firms,List<View> deals,List<Projects.View> projects,List<Freight.Edge> network,List<Industry.Board> districts) {}
 
     private static Hand sample(ServerPlayer p) {
         var stack=p.getMainHandItem();
@@ -56,6 +56,13 @@ final class Commerce {
             int firm=Integer.parseInt(fields[1]);
             switch(cmd[1]) {
                 case "read" -> {}
+                case "plan","fuel","erase" -> {
+                    boolean erase=cmd[1].equals("erase");
+                    game.industry(tx,who).publish(tx,integer(cmd,2),num(cmd,3),erase?0:Integer.parseInt(fields[3]),
+                            erase?0:Integer.parseInt(fields[4]),cmd[1].equals("fuel"),request);
+                }
+                case "invite","cooperate","decline","disconnect21" -> game.industry(tx,who).link(tx,
+                        integer(cmd,2),integer(cmd,3),num(cmd,4),num(cmd,5),num(cmd,6),cmd[1],request);
                 case "direct","via" -> game.order(tx,who,firm,Integer.parseInt(fields[4]),Integer.parseInt(fields[3]),
                         Money.parse(fields[2]).minor(),cmd[1].equals("via"),request);
                 case "create" -> game.projects(tx,who).create(tx,firm,Integer.parseInt(fields[3]),
@@ -105,8 +112,9 @@ final class Commerce {
     }
     static String page(Prototype game,Execution tx,UUID player,Hand hand,String gen) {
         var firms=game.companies().stream().filter(f->!f.local()).map(f->new Firm(f.number,f.name,f.sector,
-                f.district,player.equals(game.manager(f)),f.plan().quote(),game.available(f,f.sector.good))).toList();
-        var page=new Page(tx.at().tick(),gen,hand,firms,game.ore(tx,player).list(hand),game.projects(tx,player).list(),game.network());
+                f.district,player.equals(game.manager(f)),f.plan().quote(),game.available(f,f.sector.good),game.operations(f.number,-1).made())).toList();
+        var page=new Page(tx.at().tick(),gen,hand,firms,game.ore(tx,player).list(hand),game.projects(tx,player).list(),game.network(),
+                List.of(0,1,2).stream().map(i->game.industry(tx,player).board(i)).toList());
         return "$"+MultiplayerForm.pack(MultiplayerForm.JSON.toJson(page));
     }
 }

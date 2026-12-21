@@ -330,8 +330,11 @@ final class Production {
     }
 
     /** Title passes at dispatch. Hold the purchased lot until its scheduled arrival. */
-    void ship(Execution tx, Company seller, Company buyer, long units, long limit, UUID treasury) {
-        int hops = distance(seller.district, buyer.district);
+    void ship(Execution tx, Company seller, Company buyer, long units, long limit, UUID treasury, boolean via) {
+        boolean shared=store.commercialMode() && seller.sector!=WORKS;
+        var path=shared?Freight.path(seller.district,buyer.district,via,Freight.network(store)):java.util.List.<Freight.Edge>of();
+        if(shared && Freight.free(path)<units) throw new IllegalArgumentException("routeFull");
+        int hops = shared?path.size():distance(seller.district, buyer.district);
         long fee = Math.multiplyExact(units, hops * FREIGHT);
         long landed = Math.addExact(Math.multiplyExact(units, seller.plan.quote()), fee);
         String good = seller.sector.good;
@@ -348,11 +351,25 @@ final class Production {
         stock.reserve(tx, target, Inventory.Purpose.TRADE, id, units);
 
         store.ship(new Shipment(id, buyer.number, good, units, landed, addExact(tx.at().tick(), PERIOD * hops)));
+        if(shared) {
+            for(var edge:path) store.route(id,edge.a()+edge.b());
+            tx.register(new com.bbmurloc.victoriaeconomics.time.EconomicSchedule("p20/arrival/"+id,1,Prototype.CYCLE,
+                    1,id.toString(),new com.bbmurloc.victoriaeconomics.time.EconomicTime(addExact(tx.at().tick(),PERIOD*hops)),null,0,1));
+        }
         tx.recordIntent("p06/ship/" + id, buyer.number + "/" + good + "/" + landed);
         if (good.equals(TOOL)) return;
         store.observe(buyer.number, tx.at().tick(), Operations.expense(landed, 0));
         var c = buyer.costs;
         buyer.costs = new Costs(c.materials(), c.finished(), c.revenue(), c.cogs(), c.wages(), addExact(c.purchases(), landed), c.loss(), c.retired());
+    }
+
+    void arrival(Execution tx,UUID shipment) {
+        // The regular pulse may already have processed this lot at the same boundary.
+        for(var item:store.cargo()) if(item.id().equals(shipment) && item.due()<=tx.at().tick()) {
+            Company buyer=store.company(item.buyer());
+            arrive(tx,buyer,item);
+            store.save(buyer);
+        }
     }
 
     private void arrive(Execution tx, Company buyer, Shipment shipment) {
@@ -411,6 +428,10 @@ final class Production {
             long desired = Math.max(buyer.policy.reserve(), (input == PIT ? FUEL : buyer.input()) * lines);
             long missing = desired - stock.position(key(buyer.actor, input.good)).total();
             if (missing <= 0) continue;
+            if(store.commercialMode()) {
+                importCheapest(tx,buyer,offers,treasury,lines,input,missing);
+                continue;
+            }
             for (var supplier : offers) {
                 if (supplier.sector != input || !canTrade(supplier, buyer.actor, PROCUREMENT)) continue;
                 long units = Math.min(missing, available(supplier.actor, input.good));
@@ -429,7 +450,7 @@ final class Production {
                         - Labour.rate(buyer, store.rates(buyer.district)) * buyer.workers() * lines;
                 units = Math.min(units, cash / landed);
                 if (units <= 0 || store.cargo().stream().filter(x -> x.buyer() == buyer.number).count() >= MAX_SHIPMENTS) break;
-                ship(tx, supplier, buyer, units, buyer.plan.ceiling(), treasury);
+                ship(tx, supplier, buyer, units, buyer.plan.ceiling(), treasury,false);
                 store.save(supplier);
                 missing -= units;
                 if (buyer.plan.reason().startsWith("Missing ")) buyer.reason("Await shipment");
@@ -448,5 +469,39 @@ final class Production {
             store.save(new Machine(store.nextMachine(),buyer.number,null,cost,0,100,0,false));
         }
         return settlement;
+    }
+
+    private record Option(Company seller,int hops) {
+        long landed() { return seller.plan.quote()+FREIGHT*hops; }
+    }
+    private void importCheapest(Execution tx,Company buyer,java.util.List<Company> offers,UUID treasury,
+                                int lines,Sector input,long missing) {
+        var choices=new java.util.ArrayList<Option>();
+        for(var f:offers) if(f.sector==input && canTrade(f,buyer.actor,PROCUREMENT)) {
+            if(f.district==buyer.district) choices.add(new Option(f,0));
+            else { choices.add(new Option(f,1)); choices.add(new Option(f,2)); }
+        }
+        choices.sort(java.util.Comparator.comparingLong(Option::landed).thenComparingInt(Option::hops)
+                .thenComparingInt(o->o.seller.number));
+        boolean congested=false;
+        for(var option:choices) {
+            var seller=option.seller;
+            if(missing<=0 || option.landed()>buyer.plan.ceiling()) break;
+            long units=Math.min(missing,available(seller.actor,input.good));
+            if(units<=0) continue;
+            if(option.hops==0) { missing-=units; continue; }
+            boolean via=option.hops==2;
+            long free=Freight.free(Freight.path(seller.district,buyer.district,via,Freight.network(store)));
+            if(free==0) { congested=true; continue; }
+            long cash=money.account(buyer.actor).available()-buyer.policy.cash()
+                    -Labour.rate(buyer,store.rates(buyer.district))*buyer.workers()*lines;
+            units=Math.min(Math.min(units,free),Math.min(cash/option.landed(),FARM.capacity-occupied(buyer,input.good)));
+            if(units<=0 || store.cargo().stream().filter(x->x.buyer()==buyer.number).count()>=MAX_SHIPMENTS) break;
+            ship(tx,seller,buyer,units,buyer.plan.ceiling(),treasury,via);
+            store.save(seller);
+            missing-=units;
+            buyer.reason("Await shipment");
+        }
+        if(missing>0 && congested) buyer.reason("routeFull");
     }
 }

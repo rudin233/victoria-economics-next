@@ -35,7 +35,7 @@ final class RegionPanel {
             row(out, "payIndex", coins(game.rates(id).base()));
             row(out, "labourCost", coins((internal ? firm.workers() : firm.sector.workers) * game.rates(id).base()));
             row(out, "resources", area.wheat() + " / " + stats.ore() + " / " + stats.coal());
-            row(out, "delivery", coins(hops * FREIGHT) + " / " + hops * PERIOD);
+            row(out, "delivery", coins((hops==0?0:1) * FREIGHT) + " / " + (hops==0?0:PERIOD));
             row(out, "moveFee", coins(hops * FREIGHT * MACHINE_LOAD));
             for (var d : demand) if (d.district() == id)
                 row(out, d.tier().name(), d.bought() + " / " + d.need() + " · " + d.fulfillment() + " · " + coins(d.spent()));

@@ -4,7 +4,7 @@ import com.bbmurloc.victoriaeconomics.prototype.*;
 import com.bbmurloc.victoriaeconomics.prototype.Projects.*;
 import java.util.*;
 
-abstract class SqliteCommerce extends SqliteMultiplayer implements Projects.Port {
+abstract class SqliteCommerce extends SqliteMultiplayer implements Freight.Port, Projects.Port {
     @Override public List<Project> projects() {
         return db().query("SELECT * FROM p19_project ORDER BY (state='OPEN') DESC,id DESC LIMIT 32",
                 r->new Project(r.getLong(1),r.getInt(2),UUID.fromString(r.getString(3)),r.getString(4),r.getInt(5),
@@ -31,5 +31,15 @@ abstract class SqliteCommerce extends SqliteMultiplayer implements Projects.Port
     }
     @Override public void withdraw(long id,int seller) {
         db().update("DELETE FROM p19_pack WHERE project=? AND seller=?",id,seller);
+    }
+
+    @Override public long used(int edge) {
+        return db().query("""
+                SELECT coalesce(sum(s.quantity),0) FROM p20_route r JOIN p06_shipment s ON s.id=r.shipment
+                WHERE s.arrived IS NULL AND r.edge=?
+                """,r->r.getLong(1),edge).getFirst();
+    }
+    @Override public void route(UUID shipment,int edge) {
+        db().update("INSERT INTO p20_route VALUES(?,?)",shipment.toString(),edge);
     }
 }

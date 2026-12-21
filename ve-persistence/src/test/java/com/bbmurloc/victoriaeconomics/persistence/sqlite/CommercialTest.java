@@ -84,6 +84,7 @@ class CommercialTest {
         var costs=w.call(tx->w.game.report(tx,b,mill)).firm().costs();
         assertThat(costs.finished()+costs.cogs()).isEqualTo(1650);
         assertThat(costs.materials()).isZero();
+        System.out.println("VE20,mill,"+w.status().tick()+","+supply()+","+costs.wages()+","+costs.purchases()+","+costs.revenue()+","+costs.profit()+","+available(mill,INGOT));
         return mill;
     }
 
@@ -181,6 +182,8 @@ class CommercialTest {
         assertThat(available(bakery,WHEAT)).isEqualTo(30);
         assertThatThrownBy(()->pack(c,project,"pledge",works,0,0)).hasCauseInstanceOf(IllegalArgumentException.class);
         w.reconcile();
+        var costs=w.call(tx->w.game.report(tx,d,bakery)).firm().costs();
+        System.out.println("VE20,project,"+w.status().tick()+","+supply()+","+costs.wages()+","+costs.purchases()+","+costs.revenue()+","+costs.profit()+","+available(bakery,WHEAT));
         return bakery;
     }
     @Test void exactCoverInstallsOnlyPaidMachine() throws Exception {
@@ -189,5 +192,58 @@ class CommercialTest {
         run(d,bakery,true);
         w.tick(40);
         assertThat(w.call(tx->w.game.operations(bakery,-1)).made()).isEqualTo(10);
+    }
+
+    @Test void competingBuyersSplitCapacityAndRecover() throws Exception {
+        int farm=found(b,FARM,1),first=found(c,BAKERY,2),second=found(d,BAKERY,2);
+        lineWest(farm);
+        w.tick(7);
+        long cash=w.call(tx->w.game.report(tx,d,second)).cash().total();
+        w.call(tx->w.game.order(tx,c,first,farm,50,43,false,id()));
+        assertThatThrownBy(()->w.call(tx->w.game.order(tx,d,second,farm,40,46,false,id())))
+                .hasCauseInstanceOf(IllegalArgumentException.class);
+        assertThat(w.call(tx->w.game.report(tx,d,second)).cash().total()).isEqualTo(cash);
+        UUID request=id();
+        for(int i=0;i<2;i++) w.call(tx->w.game.order(tx,d,second,farm,10,43,false,request));
+        w.call(tx->w.game.order(tx,d,second,farm,30,46,true,id()));
+        assertThat(w.call(tx->w.game.report(tx,d,second)).cash().total()).isEqualTo(cash-1810);
+        var routes=w.call(tx->w.game.network());
+        assertThat(routes).extracting(Freight.Edge::used).containsExactly(30L,30L,60L);
+        System.out.println("VE20,freight,"+w.status().tick()+","+supply()+",0,1810,0,0,"+available(second,WHEAT));
+        restart();
+        w.tick(19);
+        assertThat(available(second,WHEAT)).isZero();
+        w.tick(1);
+        assertThat(available(second,WHEAT)).isEqualTo(10);
+        w.tick(20);
+        assertThat(available(second,WHEAT)).isEqualTo(40);
+        var released=w.call(tx->w.game.network());
+        assertThat(released).allMatch(e->e.used()==0);
+    }
+
+    void lineWest(int farm) throws Exception {
+        w.call(tx->w.game.equipment(tx,b,farm,KIT,0,null,id()));
+        machine(b,farm,new Site(-200,80,0,FARM),1);
+        run(b,farm,true);
+        w.tick(100);
+        run(b,farm,false);
+        w.tick(20);
+    }
+
+    @Test void automaticSupplyAlsoUsesSharedLines() throws Exception {
+        int farm=found(b,FARM,1),bakery=found(c,BAKERY,2),rival=found(d,BAKERY,2);
+        lineWest(farm);
+        w.call(tx->w.game.equipment(tx,c,bakery,KIT,0,null,id()));
+        machine(c,bakery,new Site(200,80,0,BAKERY),2);
+        w.call(tx->w.game.act(tx,b,farm,PRICE,20,id()));
+        w.call(tx->w.game.order(tx,d,rival,farm,60,50,false,id()));
+        w.call(tx->w.game.configure(tx,c,bakery,ProductionPolicy.Setting.IMPORT,0,id()));
+        run(c,bakery,true);
+        w.tick(20);
+        var loads=w.call(tx->w.game.network());
+        assertThat(loads.get(2).used()).isEqualTo(30);
+        assertThat(available(bakery,WHEAT)).isZero();
+        w.tick(20);
+        assertThat(w.call(tx->w.game.report(tx,c,bakery)).batch()).isNotNull();
     }
 }

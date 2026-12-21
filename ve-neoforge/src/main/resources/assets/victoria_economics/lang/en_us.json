@@ -342,5 +342,13 @@
   "vep.coverage": "Check quantities",
   "vep.overBudget": "Over budget",
   "vep.offerPack": "Submit or replace pack",
-  "vep.togglePack": "Toggle selection"
+  "vep.togglePack": "Toggle selection",
+  "vep.routes": "Freight",
+  "vep.routeHelp": "Free/total. 0.03 per unit and 20 ticks per leg. Buyer at left, landed limit × units # seller.",
+  "vep.fee20": "Fee",
+  "vep.routeFull": "Route full",
+  "vep.direct": "Direct · 20 t",
+  "vep.via": "Via third region · 40 t",
+  "vep.prices": "Price · coins/share",
+  "vep.others": "Others"
 }

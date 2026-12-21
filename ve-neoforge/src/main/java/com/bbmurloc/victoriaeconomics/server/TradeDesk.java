@@ -26,11 +26,11 @@ final class TradeDesk {
         w.rows.addScrollViewChild(b);
     }
     private void action(String title,String code) {
-        option(title,()->w.preview("X:"+code,title+" #"+w.firm.getValue()+" ×"+w.quantity.getValue()+" @"+w.price.getValue()));
+        option(title,()->w.preview("X:"+code,title+" "+code+" #"+w.firm.getValue()+" ×"+w.quantity.getValue()+" @"+w.price.getValue()));
     }
     void draw() {
         if(data==null) return;
-        String[] tabs={"physical","projects"};
+        String[] tabs={"physical","projects","routes"};
         UIElement bar=row(19);
         w.actions.addChild(bar);
         for(int i=0;i<tabs.length;i++) {
@@ -41,6 +41,7 @@ final class TradeDesk {
         switch(tab) {
             case 0 -> ore();
             case 1 -> projects();
+            case 2 -> routes();
         }
     }
     private void ore() {
@@ -89,6 +90,8 @@ final class TradeDesk {
             text("§6#"+p.id()+" v"+p.version()+" · "+t("company")+" #"+p.buyer()+mark(p.signed()));
             if(p.units()>0) text(t(p.material())+" "+v.units()+"/"+p.units());
             text(t(Scenario.TOOL)+" "+v.tools()+"/"+p.tools()+" · "+coins(v.cost())+"/"+coins(p.budget()));
+            w.rows.addScrollViewChild(w.font.plot(new Plot(Plot.Kind.BAR,List.of(v.units(),(long)p.units(),v.tools(),(long)p.tools()),
+                    List.of(""+v.units(),""+p.units(),""+v.tools(),""+p.tools()),List.of()),w.column,44,i->{}));
             text(t("balance19")+" "+coins(p.budget()-v.cost())+" · "+(v.condition().isEmpty()?"✓":t(v.condition())));
             if(active) {
                 action(t("offerPack"),"pack"+key);
@@ -110,5 +113,30 @@ final class TradeDesk {
                 }
             }
         }
+    }
+
+    private int focus=-1;
+    private void routes() {
+        var links=data.network().stream().map(e->new Plot.Link(e.a(),e.b(),e.free()+"/"+e.capacity())).toList();
+        var labels=List.of(t("zone0"),t("zone1"),t("zone2"));
+        w.rows.addScrollViewChild(w.font.plot(new Plot(Plot.Kind.NETWORK,List.of(0L,0L,0L),labels,links),
+                w.column,114,i->{ focus=i; w.redraw(); }));
+        text(t("routeHelp"));
+        for(int i=0;i<3;i++) {
+            var edge=data.network().get(i);
+            text((focus==i+3?"§e":"")+labels.get(edge.a())+" ↔ "+labels.get(edge.b())+"  "+edge.free()+"/"+edge.capacity());
+        }
+        for(boolean via:List.of(false,true)) {
+            String name=via?"via":"direct";
+            option(t(name),()->{
+                try {
+                    long count=Long.parseLong(w.quantity.getValue());
+                    w.preview("X:"+name,t(name)+" #"+w.reference.getValue()+" → #"+w.firm.getValue()+" ×"+count
+                            +" "+t("fee20")+" "+coins(Math.multiplyExact(count,via?6:3))+" @≤"+w.price.getValue());
+                } catch(RuntimeException invalid) { w.redraw(); }
+            });
+        }
+        for(var f:data.firms()) if(focus<0 || focus>=3 || focus==f.district())
+            text("#"+f.id()+" "+f.name()+" R"+f.district()+" "+t(f.sector().good)+" ×"+f.available()+" @"+coins(f.price()));
     }
 }

@@ -41,6 +41,7 @@ final class Expedition {
     private static boolean ready;
     private static Iterator<Map.Entry<Point,Floor>> carving;
     private static BlockPos camp() { return new BlockPos(512*generation,32,0); }
+    static boolean active() { return file!=null; }
     static boolean gate(ServerPlayer p) { return p.level().dimension()==Level.OVERWORLD && near(p.blockPosition(),GATE); }
     private static boolean near(BlockPos p,BlockPos center) {
         return Math.abs(p.getX()-center.getX())<=6 && Math.abs(p.getY()-center.getY())<=5 && Math.abs(p.getZ()-center.getZ())<=6;

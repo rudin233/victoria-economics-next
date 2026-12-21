@@ -55,6 +55,7 @@ public final class EconomyWindow {
         int width();
         int height();
         int pixels(String text);
+        UIElement plot(Plot plot,int width,int height,java.util.function.IntConsumer click);
         UIElement board(com.bbmurloc.victoriaeconomics.prototype.HexBoard board, UUID me,
                         java.util.Set<com.bbmurloc.victoriaeconomics.prototype.HexBoard.Cell> highlights,
                         com.bbmurloc.victoriaeconomics.prototype.HexBoard.Cell selected, int width, int height,
@@ -238,6 +239,13 @@ public final class EconomyWindow {
                 chart(cells[2]);
                 continue;
             }
+            if(cells[1].equals("units") && cells[0].equals("equity")) {
+                var parts=cells[2].split(" / ");
+                long mine=Long.parseLong(parts[0]),others=Long.parseLong(parts[1])-mine;
+                rows.addScrollViewChild(font.plot(new Plot(Plot.Kind.SHARE,java.util.List.of(mine,others),
+                        java.util.List.of(tr("self").getString()+" "+mine,tr("others").getString()+" "+others),
+                        java.util.List.of()),column,48,index->{}));
+            }
             String title = tr(cells[1]).getString();
             String value = cells[1].equals("plan") ? message(cells[2]).getString() : cells[2];
             field(title, value);
@@ -321,18 +329,11 @@ public final class EconomyWindow {
     }
 
     private void chart(String prices) {
-        var values = java.util.Arrays.stream(prices.split(",")).mapToLong(Long::parseLong).toArray();
-        long peak = java.util.Arrays.stream(values).max().orElseThrow();
-        var graph = row(38);
-        for (long value : values) {
-            int h = (int) Math.max(1, 34 * value / peak);
-            var column = new UIElement().layout(s -> s.width(12).height(36));
-            column.addChild(new UIElement().layout(s -> s.height(34 - h)));
-            column.addChild(new UIElement().layout(s -> s.width(10).height(h))
-                    .style(s -> s.background(new ColorRectTexture(0xff5cd5b7))));
-            graph.addChild(column);
-        }
-        rows.addScrollViewChild(graph);
+        var values=java.util.Arrays.stream(prices.split(",")).limit(32).map(Long::valueOf).toList();
+        if(values.size()<2) { field(tr("prices").getString(),"—"); return; }
+        field(tr("prices").getString(),coins(values.getLast()));
+        rows.addScrollViewChild(font.plot(new Plot(Plot.Kind.PRICE,values,values.stream().map(Prototype::coins).toList(),
+                java.util.List.of()),column,54,i->notice(Component.literal(coins(values.get(i))))));
     }
 
     private String terms(String action) {
@@ -355,7 +356,7 @@ public final class EconomyWindow {
 
     private static Component message(String text) {
         return switch (text) {
-            case "coverage","buyerCash","sellerStock","buyerRoom","overBudget","physicalOnly","oreHand","oreLocked","campOnly" -> tr(text);
+            case "routeFull","coverage","buyerCash","sellerStock","buyerRoom","overBudget","physicalOnly","oreHand","oreLocked","campOnly" -> tr(text);
             case "badEdge", "disconnect", "bakeryOnly", "lockedMethod", "staleSale", "staleMap", "tradeAuthority",
                     "staleQuote", "unmet", "bidFloor", "bidCash" -> tr(text);
             case "Relocation terms" -> tr("moveRules");
@@ -452,7 +453,7 @@ public final class EconomyWindow {
             wrap(rows, value, "", column);
             return;
         }
-        var line = row(15);
+        var line = row(17);
         var label = new Label().setValue(Component.literal("§b" + title));
         label.layout(s -> s.width(left));
         line.addChild(label);

@@ -73,6 +73,10 @@ public final class Prototype {
 
     public Handler handler() {
         return new Handler(1, (tx, occurrence) -> {
+            if (occurrence.schedule().id().startsWith("p20/arrival/")) {
+                production.arrival(tx,UUID.fromString(occurrence.schedule().payload()));
+                return Outcome.SUCCEEDED;
+            }
             production.pulse(tx);
             if (integrated) research.pulse(tx);
             return Outcome.SUCCEEDED;
@@ -404,10 +408,17 @@ public final class Prototype {
     public List<Sale> history(int district, String good, int limit) { return store.history(district, good, limit); }
 
     public String order(Execution tx, UUID player, int number, int supplier, int quantity, long limit, UUID request) {
-        participant(tx, player);
+        return order(tx,player,number,supplier,quantity,limit,false,request);
+    }
+
+    public List<Freight.Edge> network() { return Freight.network(store); }
+
+    public String order(Execution tx, UUID player, int number, int supplier, int quantity, long limit, boolean via, UUID request) {
+        participant(tx,player);
         require(number != supplier && quantity > 0 && limit > 0 && limit <= MAX_QUOTE, "Order terms");
         Company buyer = commercial(number);
         Company seller = store.company(supplier);
+        require(!via || store.commercialMode() && buyer.district!=seller.district && seller.sector!=WORKS,"Order terms");
         actors.authorize(player, buyer.actor, Permission.MANAGE_PRODUCTION);
         return ActorService.playerRequest(player, request).apply(tx, "p06/order", () -> {
             if (seller.sector == WORKS) {
@@ -417,7 +428,7 @@ public final class Prototype {
             if (seller.district != buyer.district) {
                 require(buyer.sector.needs(seller.sector.good) || seller.sector == WORKS || buyer.sector == seller.sector,
                         "Import inputs or bread");
-                production.ship(tx, seller, buyer, quantity, limit, region().treasury());
+                production.ship(tx, seller, buyer, quantity, limit, region().treasury(),via);
             } else if (seller.sector == WORKS) {
                 UUID id = production.capital(tx, seller, buyer, limit);
                 store.save(new Machine(store.nextMachine(), number, null, seller.plan.quote(), 0, 100, 0, false));
@@ -430,7 +441,7 @@ public final class Prototype {
             store.save(seller);
             store.save(buyer);
             return "Filled";
-        }, number, supplier, quantity, limit);
+        }, number, supplier, quantity, limit,via);
     }
 
     public record Indicators(Local local, int employed, long savings, long ore, long coal) {}

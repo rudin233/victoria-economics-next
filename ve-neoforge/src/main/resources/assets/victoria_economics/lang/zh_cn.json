@@ -342,5 +342,13 @@
   "vep.coverage": "数量不匹配",
   "vep.overBudget": "超过预算",
   "vep.offerPack": "提交或替换整包",
-  "vep.togglePack": "选中或取消"
+  "vep.togglePack": "选中或取消",
+  "vep.routes": "运输",
+  "vep.routeHelp": "余量/总量，每段 0.03 币/件、20 刻。左侧买方，单价填到岸上限，× 数量，# 卖方。",
+  "vep.fee20": "运费",
+  "vep.routeFull": "线路运力不足",
+  "vep.direct": "直达 · 20 刻",
+  "vep.via": "绕行 · 40 刻",
+  "vep.prices": "成交价 · 币/股",
+  "vep.others": "其他"
 }

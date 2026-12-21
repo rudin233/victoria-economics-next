@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** Prototype-specific facts in the current M1 writer transaction. No shadow cash or stock quantities. */
-public interface PrototypeRepository extends OreTrade.Port, Governance.Port, Negotiations.Port, Research.Port, ArrowAuction.Port {
+public interface PrototypeRepository extends Projects.Port, OreTrade.Port, Governance.Port, Negotiations.Port, Research.Port, ArrowAuction.Port {
     boolean commercialMode();
     record Region(UUID founder, UUID invited, boolean joined, UUID treasury, UUID residents, long tick,
                   long income, long purchased, long spending) {}

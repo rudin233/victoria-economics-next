@@ -18,7 +18,7 @@ import static com.bbmurloc.victoriaeconomics.prototype.Scenario.*;
 final class Commerce {
     private Commerce() {}
     record Firm(int id,String name,Sector sector,int district,boolean mine,long price,long available) {}
-    record Page(long tick,String generation,Hand hand,List<Firm> firms,List<View> deals) {}
+    record Page(long tick,String generation,Hand hand,List<Firm> firms,List<View> deals,List<Projects.View> projects) {}
 
     private static Hand sample(ServerPlayer p) {
         var stack=p.getMainHandItem();
@@ -56,6 +56,13 @@ final class Commerce {
             int firm=Integer.parseInt(fields[1]);
             switch(cmd[1]) {
                 case "read" -> {}
+                case "create" -> game.projects(tx,who).create(tx,firm,Integer.parseInt(fields[3]),
+                        Integer.parseInt(fields[4]),Money.parse(fields[2]).minor(),request);
+                case "pack","select","drop","pledge","approve","cancel" -> {
+                    boolean pack=cmd[1].equals("pack");
+                    game.projects(tx,who).act(tx,num(cmd,2),num(cmd,3),cmd[1],pack?firm:integer(cmd,4),
+                            pack?Integer.parseInt(fields[3]):0,pack?Money.parse(fields[2]).minor():0,request);
+                }
                 case "sell" -> ore.offer(tx,hand,firm,Integer.parseInt(fields[3]),Money.parse(fields[2]).minor(),request);
                 default -> {
                     boolean counter=cmd[1].equals("counter");
@@ -97,7 +104,7 @@ final class Commerce {
     static String page(Prototype game,Execution tx,UUID player,Hand hand,String gen) {
         var firms=game.companies().stream().filter(f->!f.local()).map(f->new Firm(f.number,f.name,f.sector,
                 f.district,player.equals(game.manager(f)),f.plan().quote(),game.available(f,f.sector.good))).toList();
-        var page=new Page(tx.at().tick(),gen,hand,firms,game.ore(tx,player).list(hand));
+        var page=new Page(tx.at().tick(),gen,hand,firms,game.ore(tx,player).list(hand),game.projects(tx,player).list());
         return "$"+MultiplayerForm.pack(MultiplayerForm.JSON.toJson(page));
     }
 }

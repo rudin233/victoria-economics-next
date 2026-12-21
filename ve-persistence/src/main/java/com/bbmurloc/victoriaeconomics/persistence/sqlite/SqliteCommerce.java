@@ -1,0 +1,35 @@
+package com.bbmurloc.victoriaeconomics.persistence.sqlite;
+
+import com.bbmurloc.victoriaeconomics.prototype.*;
+import com.bbmurloc.victoriaeconomics.prototype.Projects.*;
+import java.util.*;
+
+abstract class SqliteCommerce extends SqliteMultiplayer implements Projects.Port {
+    @Override public List<Project> projects() {
+        return db().query("SELECT * FROM p19_project ORDER BY (state='OPEN') DESC,id DESC LIMIT 32",
+                r->new Project(r.getLong(1),r.getInt(2),UUID.fromString(r.getString(3)),r.getString(4),r.getInt(5),
+                        r.getInt(6),r.getLong(7),r.getLong(8),r.getBoolean(9),r.getString(10)));
+    }
+    @Override public List<Pack> packs(long id) {
+        return db().query("SELECT * FROM p19_pack WHERE project=? ORDER BY seller",
+                r->new Pack(id,r.getInt(2),UUID.fromString(r.getString(3)),r.getString(4),r.getInt(5),r.getLong(6),
+                        r.getBoolean(7),r.getBoolean(8),r.getString(9)==null?null:UUID.fromString(r.getString(9))),id);
+    }
+    @Override public void save(Project p) {
+        db().update("""
+                INSERT INTO p19_project VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id)
+                DO UPDATE SET version=excluded.version,signed=excluded.signed,state=excluded.state
+                """,p.id(),p.buyer(),p.grant().toString(),p.material(),p.units(),p.tools(),p.budget(),p.version(),p.signed()?1:0,p.state());
+    }
+    @Override public void save(Pack p) {
+        db().update("""
+                INSERT INTO p19_pack VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(project,seller)
+                DO UPDATE SET mandate=excluded.mandate,units=excluded.units,total=excluded.total,
+                selected=excluded.selected,signed=excluded.signed,settlement=excluded.settlement
+                """,p.project(),p.seller(),p.grant().toString(),p.good(),p.units(),p.total(),p.selected()?1:0,
+                p.signed()?1:0,p.settlement()==null?null:p.settlement().toString());
+    }
+    @Override public void withdraw(long id,int seller) {
+        db().update("DELETE FROM p19_pack WHERE project=? AND seller=?",id,seller);
+    }
+}

@@ -30,7 +30,7 @@ final class TradeDesk {
     }
     void draw() {
         if(data==null) return;
-        String[] tabs={"physical"};
+        String[] tabs={"physical","projects"};
         UIElement bar=row(19);
         w.actions.addChild(bar);
         for(int i=0;i<tabs.length;i++) {
@@ -40,6 +40,7 @@ final class TradeDesk {
         text("§6"+t(tabs[tab])+"  ·  "+data.tick()+" t");
         switch(tab) {
             case 0 -> ore();
+            case 1 -> projects();
         }
     }
     private void ore() {
@@ -74,4 +75,40 @@ final class TradeDesk {
         }
     }
     private String mark(boolean ok) { return ok?" §a✓§r":" §c×§r"; }
+
+    private boolean mine(int number) {
+        return data.firms().stream().anyMatch(f->f.id()==number&&f.mine());
+    }
+    private void projects() {
+        text(t("projectHelp"));
+        action(t("createProject"),"create");
+        for(var v:data.projects()) {
+            var p=v.project();
+            String key=":"+p.id()+":"+p.version();
+            boolean active=p.state().equals("OPEN");
+            text("§6#"+p.id()+" v"+p.version()+" · "+t("company")+" #"+p.buyer()+mark(p.signed()));
+            if(p.units()>0) text(t(p.material())+" "+v.units()+"/"+p.units());
+            text(t(Scenario.TOOL)+" "+v.tools()+"/"+p.tools()+" · "+coins(v.cost())+"/"+coins(p.budget()));
+            text(t("balance19")+" "+coins(p.budget()-v.cost())+" · "+(v.condition().isEmpty()?"✓":t(v.condition())));
+            if(active) {
+                action(t("offerPack"),"pack"+key);
+                if(mine(p.buyer())) {
+                    if(v.condition().isEmpty()&&!p.signed()) action(t("buySign"),"approve"+key+":0");
+                    action(t("END"),"cancel"+key+":0");
+                }
+            }
+            for(var pack:v.packs()) {
+                String suffix=key+":"+pack.seller();
+                text((pack.selected()?"§a✓ ":"§7· ")+"#"+pack.seller()+" "+t(pack.good())+" ×"+pack.units()
+                        +" = "+coins(pack.total())+mark(pack.signed()));
+                if(pack.settlement()!=null) text(pack.settlement().toString());
+                if(!active) continue;
+                if(mine(p.buyer())) action(t("togglePack"),"select"+suffix);
+                if(mine(pack.seller())) {
+                    action(t("withdraw"),"drop"+suffix);
+                    if(pack.selected()&&!pack.signed()&&v.condition().isEmpty()) action(t("soldSign"),"pledge"+suffix);
+                }
+            }
+        }
+    }
 }

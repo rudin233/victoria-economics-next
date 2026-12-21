@@ -355,7 +355,7 @@ public final class EconomyWindow {
 
     private static Component message(String text) {
         return switch (text) {
-            case "physicalOnly","oreHand","oreLocked","campOnly" -> tr(text);
+            case "coverage","buyerCash","sellerStock","buyerRoom","overBudget","physicalOnly","oreHand","oreLocked","campOnly" -> tr(text);
             case "badEdge", "disconnect", "bakeryOnly", "lockedMethod", "staleSale", "staleMap", "tradeAuthority",
                     "staleQuote", "unmet", "bidFloor", "bidCash" -> tr(text);
             case "Relocation terms" -> tr("moveRules");

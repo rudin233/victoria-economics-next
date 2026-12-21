@@ -334,5 +334,13 @@
   "vep.ore.PREPARED": "预留中，异常请核查",
   "vep.ore.REVIEW": "冻结待核查",
   "vep.ore.DONE": "已交割",
-  "vep.ore.CLOSED": "已结束"
+  "vep.ore.CLOSED": "已结束",
+  "vep.projects": "工程采购",
+  "vep.projectHelp": "左侧填企业号。新项目用单价栏填预算，× 原料数，# 机床数。供货用单价栏填整包总价，× 数量。",
+  "vep.createProject": "新采购项目",
+  "vep.balance19": "剩余预算",
+  "vep.coverage": "数量不匹配",
+  "vep.overBudget": "超过预算",
+  "vep.offerPack": "提交或替换整包",
+  "vep.togglePack": "选中或取消"
 }

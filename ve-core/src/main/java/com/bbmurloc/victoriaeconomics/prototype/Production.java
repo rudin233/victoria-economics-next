@@ -439,4 +439,14 @@ final class Production {
         store.save(buyer);
     }
 
+
+    UUID equipmentLot(Execution tx,Company seller,Company buyer,int units,long total) {
+        UUID settlement=sell(tx,seller,buyer.actor,PROCUREMENT,units,total);
+        stock.consume(tx,key(buyer.actor,TOOL),units,settlement);
+        for(int i=0;i<units;i++) {
+            long cost=total/units+(i<total%units?1:0);
+            store.save(new Machine(store.nextMachine(),buyer.number,null,cost,0,100,0,false));
+        }
+        return settlement;
+    }
 }

@@ -334,5 +334,13 @@
   "vep.ore.PREPARED": "Held · verify if interrupted",
   "vep.ore.REVIEW": "Review required",
   "vep.ore.DONE": "Delivered",
-  "vep.ore.CLOSED": "Closed"
+  "vep.ore.CLOSED": "Closed",
+  "vep.projects": "Projects",
+  "vep.projectHelp": "Firm at left. Create with budget × inputs # machines. Supply with pack total × quantity.",
+  "vep.createProject": "New project",
+  "vep.balance19": "Budget left",
+  "vep.coverage": "Check quantities",
+  "vep.overBudget": "Over budget",
+  "vep.offerPack": "Submit or replace pack",
+  "vep.togglePack": "Toggle selection"
 }

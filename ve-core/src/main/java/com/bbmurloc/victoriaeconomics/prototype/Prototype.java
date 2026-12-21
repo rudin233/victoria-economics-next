@@ -599,4 +599,10 @@ public final class Prototype {
                 .mapToInt(f -> store.active(f.actor).map(Batch::workers).orElse(0)).sum();
     }
 
+
+    public Projects projects(Execution tx,UUID player) {
+        require(store.commercialMode(),"Unavailable");
+        participant(tx,player);
+        return new Projects(store,production,money,actors,player);
+    }
 }

@@ -132,4 +132,62 @@ class CommercialTest {
         assertThat(Cavern.wave(0,0)).isZero();
         assertThat(Cavern.wave(10,11)).isOne();
     }
+
+    long project(int buyer,int raw,int machines,long budget) throws Exception {
+        return Long.parseLong(w.call(tx->w.game.projects(tx,d).create(tx,buyer,raw,machines,budget,id())));
+    }
+    Projects.View view(long id) throws Exception {
+        return w.call(tx->w.game.projects(tx,a).list().stream().filter(v->v.project().id()==id).findFirst().orElseThrow());
+    }
+    void pack(UUID player,long id,String op,int f,int qty,long price) throws Exception {
+        long version=view(id).project().version();
+        w.call(tx->w.game.projects(tx,player).act(tx,id,version,op,f,qty,price,id()));
+    }
+    int expansion() throws Exception {
+        int mill=smelt(),works=found(c,WORKS,0),bakery=found(d,BAKERY,0);
+        line(c,works,WORKS);
+        w.call(tx->w.game.order(tx,c,works,mill,10,130,id()));
+        run(c,works,true);
+        run(a,1,true);
+        w.tick(40);
+        run(c,works,false);
+        run(a,1,false);
+        long project=project(bakery,30,1,4000);
+        pack(c,project,"pack",works,1,2500);
+        pack(a,project,"pack",1,30,1200);
+        for(int f:List.of(1,works)) pack(d,project,"select",f,0,0);
+        assertThat(view(project).cost()).isEqualTo(3700);
+        pack(d,project,"approve",0,0,0);
+        pack(a,project,"pledge",1,0,0);
+        pack(c,project,"pack",works,1,3000);
+        assertThat(view(project).project().signed()).isFalse();
+        pack(d,project,"select",works,0,0);
+        assertThat(view(project).condition()).isEqualTo("overBudget");
+        pack(c,project,"pack",works,1,2500);
+        pack(d,project,"select",works,0,0);
+        pack(d,project,"approve",0,0,0);
+        pack(a,project,"pledge",1,0,0);
+        restart();
+        long version=view(project).project().version();
+        assertThatThrownBy(()->w.call(tx->{
+            w.game.projects(tx,c).act(tx,project,version,"pledge",works,0,0,id());
+            throw new IllegalStateException("interrupt");
+        })).hasCauseInstanceOf(IllegalStateException.class);
+        assertThat(available(bakery,WHEAT)).isZero();
+        assertThat(available(works,TOOL)).isOne();
+        pack(c,project,"pledge",works,0,0);
+        assertThat(view(project).project().state()).isEqualTo("FILLED");
+        assertThat(view(project).packs()).allMatch(x->x.settlement()!=null);
+        assertThat(available(bakery,WHEAT)).isEqualTo(30);
+        assertThatThrownBy(()->pack(c,project,"pledge",works,0,0)).hasCauseInstanceOf(IllegalArgumentException.class);
+        w.reconcile();
+        return bakery;
+    }
+    @Test void exactCoverInstallsOnlyPaidMachine() throws Exception {
+        int bakery=expansion();
+        machine(d,bakery,new Site(7,80,11,BAKERY),3);
+        run(d,bakery,true);
+        w.tick(40);
+        assertThat(w.call(tx->w.game.operations(bakery,-1)).made()).isEqualTo(10);
+    }
 }

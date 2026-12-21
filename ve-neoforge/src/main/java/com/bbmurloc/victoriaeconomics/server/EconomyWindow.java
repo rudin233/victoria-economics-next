@@ -330,7 +330,7 @@ public final class EconomyWindow {
 
     private void chart(String prices) {
         var values=java.util.Arrays.stream(prices.split(",")).limit(32).map(Long::valueOf).toList();
-        if(values.size()<2) { field(tr("prices").getString(),"—"); return; }
+        if(values.size()<2) { field(tr("prices").getString(),tr("fewPrices").getString()); return; }
         field(tr("prices").getString(),coins(values.getLast()));
         rows.addScrollViewChild(font.plot(new Plot(Plot.Kind.PRICE,values,values.stream().map(Prototype::coins).toList(),
                 java.util.List.of()),column,54,i->notice(Component.literal(coins(values.get(i))))));
@@ -356,7 +356,7 @@ public final class EconomyWindow {
 
     private static Component message(String text) {
         return switch (text) {
-            case "stalePlan","routeFull","coverage","buyerCash","sellerStock","buyerRoom","overBudget","physicalOnly","oreHand","oreLocked","campOnly" -> tr(text);
+            case "roadMissing","landConflict","stalePlan","routeFull","coverage","buyerCash","sellerStock","buyerRoom","overBudget","physicalOnly","oreHand","oreLocked","campOnly" -> tr(text);
             case "badEdge", "disconnect", "bakeryOnly", "lockedMethod", "staleSale", "staleMap", "tradeAuthority",
                     "staleQuote", "unmet", "bidFloor", "bidCash" -> tr(text);
             case "Relocation terms" -> tr("moveRules");
@@ -440,7 +440,7 @@ public final class EconomyWindow {
         };
     }
 
-    private void notice(Component message) {
+    void notice(Component message) {
         status.clearAllScrollViewChildren();
         wrap(status, message.getString(), "§e", column);
     }

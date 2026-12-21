@@ -52,11 +52,16 @@ public final class Prototype {
 
     public Prototype(PrototypeRepository store, ActorService actors, Accounting money, Inventory stock, Settlement trades,
                      java.util.function.Predicate<Site> sites) {
+        this(store,actors,money,stock,trades,sites,()->City.Survey.CLOSED);
+    }
+
+    public Prototype(PrototypeRepository store, ActorService actors, Accounting money, Inventory stock, Settlement trades,
+                     java.util.function.Predicate<Site> sites,java.util.function.Supplier<City.Survey> survey) {
         this.integrated = sites != null;
         this.store = store;
         this.actors = actors;
         this.money = money;
-        this.production = new Production(store, actors, money, stock, trades, sites);
+        this.production = new Production(store, actors, money, stock, trades, sites, survey);
         talks = new Negotiations(store, actors, money, production);
         research = new Research(store, actors, money);
     }
@@ -117,13 +122,13 @@ public final class Prototype {
         store.save(new Region(player, null, false, treasury, residents, tx.at().tick(), 0, 0, 0));
         if (integrated) research.initialize(tx);
         tx.register(new EconomicSchedule(CYCLE, 1, CYCLE, 1, "plain", tx.at(), new EconomicDuration(PERIOD), 1, 1));
-        tx.recordIntent("p01/init", (integrated ? "Scenario20/" : "Scenario01/") + player + "/" + treasury + "/" + (integrated ? supply() : SUPPLY));
+        tx.recordIntent("p01/init", (integrated ? "Scenario22/" : "Scenario01/") + player + "/" + treasury + "/" + (integrated ? supply() : SUPPLY));
         return "平原区已初始化。两企各投入 200.00，个人余 600.00。用 /vep farm start 启动农场。";
     }
 
     private UUID register(Execution tx, Kind kind, String name) {
         UUID actor = actors.register(tx, SystemUse.REGISTRATION, kind, "p01/" + name,
-                integrated ? "isolated-prototype-0.20" : "isolated-prototype-0.1", UUID.randomUUID()).id();
+                integrated ? "isolated-prototype-0.22" : "isolated-prototype-0.1", UUID.randomUUID()).id();
         money.openOrganization(actor);
         return actor;
     }
@@ -388,7 +393,7 @@ public final class Prototype {
                 }
                 if (op == Plant.INSTALL) {
                     require(m.health() > 0, "Check site");
-                    require(site != null && site.type() == f.sector && district(site.x(), site.z()) == f.district && production.valid(site)
+                    require(site != null && site.type() == f.sector && district(site.x(), site.z()) == f.district && production.valid(site) && production.permits(number,site)
                             && all.stream().noneMatch(x -> site.equals(x.site())), "Check marker and space");
                     require(m.site() == null, "Remove first");
                 } else require(m.site() != null && site == null, "Not installed");
@@ -622,4 +627,10 @@ public final class Prototype {
         participant(tx,player);
         return new Industry(store,actors,player);
     }
+
+    public City city(Execution tx,UUID player) {
+        require(store.commercialMode(),"Unavailable");
+        return new City(store,actors,money,player,participant(tx,player),production.survey);
+    }
+    public List<City.Lot> titles() { return City.lots(store); }
 }

@@ -18,7 +18,7 @@ import static com.bbmurloc.victoriaeconomics.prototype.Scenario.*;
 final class Commerce {
     private Commerce() {}
     record Firm(int id,String name,Sector sector,int district,boolean mine,long price,long available,long made) {}
-    record Page(long tick,String generation,Hand hand,List<Firm> firms,List<View> deals,List<Projects.View> projects,List<Freight.Edge> network,List<Industry.Board> districts) {}
+    record Page(long tick,String generation,Hand hand,List<Firm> firms,List<View> deals,List<Projects.View> projects,List<Freight.Edge> network,List<Industry.Board> districts,City.MapView city,String position) {}
 
     private static Hand sample(ServerPlayer p) {
         var stack=p.getMainHandItem();
@@ -37,6 +37,8 @@ final class Commerce {
         UUID request=UUID.fromString(fields[5]);
         Hand hand=sample(p);
         String gen=Expedition.status();
+        String position=p.level().dimension()==Level.OVERWORLD?p.getBlockX()+","+p.getBlockZ()+
+                "  ["+p.chunkPosition().x+","+p.chunkPosition().z+"]":"—";
         if(cmd.length<2) throw new IllegalArgumentException("Order terms");
         if(cmd[1].equals("travel")) {
             if(!Expedition.travel(p)) throw new IllegalArgumentException("campOnly");
@@ -48,8 +50,30 @@ final class Commerce {
                             apply(p,d,current)).orElse(Result.UNCHANGED),server).thenCompose(result ->
                             app.runtime().submit(tx -> {
                                 receipt.result().ifPresent(d -> game.ore(tx,who).finish(tx,d,result));
-                                return page(game,tx,who,new Hand("",-1,0,false),gen);
+                                return page(game,tx,who,new Hand("",-1,0,false),gen,position);
                             }).thenApply(r->r.result())));
+        }
+        if(cmd[1].equals("city")) {
+            if(cmd.length<6) throw new IllegalArgumentException("landConflict");
+            String op=cmd[2];
+            var target=op.equals("landOffer")?server.getPlayerList().getPlayerByName(fields[4]):null;
+            UUID recipient=target==null||target instanceof net.neoforged.neoforge.common.util.FakePlayer?null:target.getUUID();
+            CityProtection.begin(p);
+            try {
+                return app.runtime().submit(tx->{
+                    long price=switch(op) {
+                        case "landOffer" -> Money.parse(fields[2]).minor();
+                        case "landAccept" -> num(cmd,6);
+                        default -> 0;
+                    };
+                    game.city(tx,who).act(tx,op,num(cmd,3),integer(cmd,4),integer(cmd,5),
+                            op.equals("bind")?Integer.parseInt(fields[1]):0,recipient,price,request);
+                    return page(game,tx,who,hand,gen,position);
+                }).thenApply(r->r.result()).whenComplete((r,e)->server.execute(()->CityProtection.committed(server)));
+            } catch(RuntimeException error) {
+                CityProtection.committed(server);
+                throw error;
+            }
         }
         return app.runtime().submit(tx -> {
             var ore=game.ore(tx,who);
@@ -63,8 +87,16 @@ final class Commerce {
                 }
                 case "invite","cooperate","decline","disconnect21" -> game.industry(tx,who).link(tx,
                         integer(cmd,2),integer(cmd,3),num(cmd,4),num(cmd,5),num(cmd,6),cmd[1],request);
-                case "direct","via" -> game.order(tx,who,firm,Integer.parseInt(fields[4]),Integer.parseInt(fields[3]),
-                        Money.parse(fields[2]).minor(),cmd[1].equals("via"),request);
+                case "direct","via" -> {
+                    int supplier=Integer.parseInt(fields[4]);
+                    var seller=game.companies().stream().filter(f->!f.local()&&f.number==supplier).findFirst()
+                            .orElseThrow(()->new IllegalArgumentException("Order terms"));
+                    if(seller.sector==Sector.WORKS||seller.plan().quote()!=num(cmd,2)
+                            ||game.companies().stream().noneMatch(f->f.number==firm&&f.district!=seller.district))
+                        throw new IllegalArgumentException("staleQuote");
+                    game.order(tx,who,firm,supplier,Integer.parseInt(fields[3]),Money.parse(fields[2]).minor(),
+                            cmd[1].equals("via"),request);
+                }
                 case "create" -> game.projects(tx,who).create(tx,firm,Integer.parseInt(fields[3]),
                         Integer.parseInt(fields[4]),Money.parse(fields[2]).minor(),request);
                 case "pack","select","drop","pledge","approve","cancel" -> {
@@ -79,7 +111,7 @@ final class Commerce {
                             counter?Money.parse(fields[2]).minor():0,request);
                 }
             }
-            return page(game,tx,who,hand,gen);
+            return page(game,tx,who,hand,gen,position);
         }).thenApply(r->r.result());
     }
     static long num(String[] cmd,int i) {
@@ -110,11 +142,11 @@ final class Commerce {
         }
         return Result.UNKNOWN;
     }
-    static String page(Prototype game,Execution tx,UUID player,Hand hand,String gen) {
+    static String page(Prototype game,Execution tx,UUID player,Hand hand,String gen,String position) {
         var firms=game.companies().stream().filter(f->!f.local()).map(f->new Firm(f.number,f.name,f.sector,
                 f.district,player.equals(game.manager(f)),f.plan().quote(),game.available(f,f.sector.good),game.operations(f.number,-1).made())).toList();
         var page=new Page(tx.at().tick(),gen,hand,firms,game.ore(tx,player).list(hand),game.projects(tx,player).list(),game.network(),
-                List.of(0,1,2).stream().map(i->game.industry(tx,player).board(i)).toList());
+                List.of(0,1,2).stream().map(i->game.industry(tx,player).board(i)).toList(),game.city(tx,player).view(),position);
         return "$"+MultiplayerForm.pack(MultiplayerForm.JSON.toJson(page));
     }
 }

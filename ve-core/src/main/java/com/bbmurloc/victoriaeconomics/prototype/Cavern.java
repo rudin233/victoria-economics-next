@@ -41,4 +41,8 @@ public record Cavern(Map<Point,Floor> cells) {
     public static int wave(int players,int live) {
         return players==0?0:Math.max(0,Math.min(3+2*players,12-live));
     }
+
+    public static boolean canRotate(int generation,int expected,boolean ready,Set<UUID> visitors,int present) {
+        return ready && generation==expected && visitors.isEmpty() && present==0;
+    }
 }

@@ -26,11 +26,27 @@ final class TradeDesk {
         w.rows.addScrollViewChild(b);
     }
     private void action(String title,String code) {
-        option(title,()->w.preview("X:"+code,title+" · "+code.substring(code.indexOf(':')+1)+" ×"+w.quantity.getValue()+" @"+w.price.getValue()+" #"+w.reference.getValue()));
+        option(title,()->{
+            String[] args=code.split(":");
+            String target=args.length>1?" #"+args[1]:"";
+            String input=switch(args[0]) {
+                case "create" -> " #"+w.firm.getValue()+" ×"+w.quantity.getValue()+" + "+w.reference.getValue()+" ≤"+w.price.getValue();
+                case "pack" -> " ← #"+w.firm.getValue()+" ×"+w.quantity.getValue()+" = "+w.price.getValue();
+                case "plan","fuel" -> " ↑"+w.quantity.getValue()+" ↓"+w.reference.getValue();
+                case "invite","decline","cooperate","disconnect21" -> " ↔ #"+args[2];
+                case "select","pledge","drop" -> " ← #"+args[3];
+                case "counter" -> " ×"+w.quantity.getValue()+" @"+w.price.getValue();
+                case "deliver","sign","accept" -> data.deals().stream().map(View::deal)
+                        .filter(d->d.id()==Long.parseLong(args[1]))
+                        .map(d->" "+t(d.good())+" ×"+d.units()+" = "+coins(d.total())).findFirst().orElseThrow();
+                default -> "";
+            };
+            w.preview("X:"+code,title+target+input);
+        });
     }
     void draw() {
         if(data==null) return;
-        String[] tabs={"physical","projects","routes","industry"};
+        String[] tabs={"physical","projects","routes","industry","city"};
         UIElement bar=row(19);
         w.actions.addChild(bar);
         for(int i=0;i<tabs.length;i++) {
@@ -44,6 +60,7 @@ final class TradeDesk {
             case 1 -> projects();
             case 2 -> routes();
             case 3 -> industry();
+            case 4 -> city();
         }
     }
     private void ore() {
@@ -84,6 +101,7 @@ final class TradeDesk {
     }
     private void projects() {
         text(t("projectHelp"));
+        text(t("barKey"));
         action(t("createProject"),"create");
         for(var v:data.projects()) {
             var p=v.project();
@@ -124,6 +142,7 @@ final class TradeDesk {
         w.rows.addScrollViewChild(w.font.plot(new Plot(Plot.Kind.NETWORK,List.of(0L,0L,0L),labels,links),
                 w.column,114,i->{ focus=i; w.redraw(); }));
         text(t("routeHelp"));
+        text(t("freightScope"));
         for(int i=0;i<3;i++) {
             var edge=data.network().get(i);
             text((focus==i+3?"§e":"")+labels.get(edge.a())+" ↔ "+labels.get(edge.b())+"  "+edge.free()+"/"+edge.capacity());
@@ -133,9 +152,16 @@ final class TradeDesk {
             option(t(name),()->{
                 try {
                     long count=Long.parseLong(w.quantity.getValue());
-                    w.preview("X:"+name,t(name)+" #"+w.reference.getValue()+" → #"+w.firm.getValue()+" ×"+count
-                            +" "+t("fee20")+" "+coins(Math.multiplyExact(count,via?6:3))+" @≤"+w.price.getValue());
-                } catch(RuntimeException invalid) { w.redraw(); }
+                    var seller=data.firms().stream().filter(f->f.id()==Integer.parseInt(w.reference.getValue())).findFirst().orElseThrow();
+                    var buyer=data.firms().stream().filter(f->f.id()==Integer.parseInt(w.firm.getValue())&&f.mine()).findFirst().orElseThrow();
+                    if(seller.sector()==Scenario.Sector.WORKS||count<=0) throw new IllegalArgumentException();
+                    long free=Freight.free(Freight.path(seller.district(),buyer.district(),via,data.network()));
+                    long fee=Math.multiplyExact(count,via?6:3);
+                    long total=Math.addExact(fee,Math.multiplyExact(count,seller.price()));
+                    w.preview("X:"+name+":"+seller.price(),t(name)+" #"+seller.id()+" → #"+buyer.id()+" "+t(seller.sector().good)
+                            +" ×"+count+"/"+free+" "+t("fee20")+" "+coins(fee)+" = "+coins(total)
+                            +" · "+(data.tick()+(via?40:20))+" t");
+                } catch(IllegalArgumentException|NoSuchElementException|ArithmeticException invalid) { w.notice(tr("routeTerms")); }
             });
         }
         for(var f:data.firms()) if(focus<0 || focus>=3 || focus==f.district())
@@ -206,5 +232,67 @@ final class TradeDesk {
     }
     private String flow(Industry.Node n) {
         return "↑ "+t(n.output())+" ×"+n.supply()+(n.input().isEmpty()?"":"   ↓ "+t(n.input())+" ×"+n.demand());
+    }
+
+    private int cell=6,corner=-1;
+    private String coords(int i) { return "["+City.x(i)+","+City.z(i)+"]"; }
+    private void land(String op,String detail) {
+        int end=corner<0?cell:corner;
+        String command="X:city:"+op+":"+data.city().revision()+":"+cell+":"+end+":"+data.city().lots().get(cell).price();
+        option(t(op),()->w.preview(command,t(op)+" "+coords(cell)+" "+(switch(op) {
+            case "bind" -> coords(end)+" → #"+w.firm.getValue();
+            case "landOffer" -> w.reference.getValue()+" @"+w.price.getValue();
+            case "road" -> t("roadLoss");
+            default -> detail;
+        })));
+    }
+    private void city() {
+        var map=data.city();
+        text(t("loc22")+" "+data.position());
+        var colors=new ArrayList<Long>();
+        var codes=new ArrayList<String>();
+        for(var l:map.lots()) {
+            String code=l.road()?(map.roads().contains(l.id())?"R":"?"):
+                    l.space()!=0?"B":l.owner()==null?"$":me.equals(l.owner())?"M":"P";
+            int color=switch(code) {
+                case "R" -> 0xff267578;
+                case "M" -> 0xff2b6392;
+                case "$" -> 0xff3d5941;
+                case "B" -> 0xff805775;
+                default -> 0xff48494c;
+            };
+            colors.add(Integer.toUnsignedLong(cell==l.id()?0xffac6929:corner==l.id()?0xff8f462a:color));
+            codes.add(code+(map.frontage().contains(l.id())?"+":""));
+        }
+        int size=Math.min(204,w.column)/6*6;
+        w.rows.addScrollViewChild(w.font.plot(new Plot(Plot.Kind.CHUNKS,colors,codes,List.of()),size,size,
+                i->{ cell=i; w.redraw(); }));
+        text(t("legend22"));
+        var l=map.lots().get(cell);
+        text("§6"+coords(cell)+" "+codes.get(cell)+"  x "+City.x(cell)*16+"…"+(City.x(cell)*16+15)
+                +"  z "+City.z(cell)*16+"…"+(City.z(cell)*16+15));
+        text((l.owner()==null?t("public22"):l.owner().toString().substring(0,8))+" v"+l.version()
+                +(l.space()!=0?" → #"+l.firm()+" / "+l.space():""));
+        if(!map.enabled()) { text(t("landConflict")); return; }
+        if(l.road()) return;
+        if(l.owner()==null) {
+            text(t("claim")+" "+coins(City.PRICE));
+            land("claim",coins(City.PRICE));
+            return;
+        }
+        if(l.target()!=null) {
+            text("→ "+l.target().toString().substring(0,8)+" @"+coins(l.price()));
+            if(me.equals(l.target())) land("landAccept",coins(l.price()));
+            land("landReject","");
+        }
+        if(!me.equals(l.owner())) return;
+        if(l.space()!=0) { land("unbind","#"+l.firm()); return; }
+        text(t("offer22"));
+        land("landOffer","");
+        if(l.target()!=null) return;
+        option(t("anchor22")+" "+(corner<0?"—":coords(corner)),()->{ corner=corner==cell?-1:cell; w.redraw(); });
+        land("bind","");
+        text("§c"+t("roadLoss"));
+        land("road","");
     }
 }

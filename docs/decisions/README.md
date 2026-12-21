@@ -17,6 +17,7 @@
 | ADR-007 | [统一商品身份与直接交割边界](0007-unified-goods-identity.md) | Accepted（方向已批，协议待审） |
 | ADR-008 | [原型 0.1 的隔离与事务边界](0008-prototype-economic-loop.md) | 负责人确认 0.1 实机通过 |
 | ADR-009 | [综合原型的隔离、安装与结算](0009-integrated-prototype.md) | 限本地试验，实机待验 |
+| 原型补充 | [综合原型隔离、物品与城市保护](prototype-commercial.md) | 0.18～0.22 本地试验，实机待验 |
 
 ## 模板（复制后编号）
 

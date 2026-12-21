@@ -4,7 +4,7 @@ import com.bbmurloc.victoriaeconomics.prototype.*;
 import com.bbmurloc.victoriaeconomics.prototype.Projects.*;
 import java.util.*;
 
-abstract class SqliteCommerce extends SqliteMultiplayer implements Industry.Port, Freight.Port, Projects.Port {
+abstract class SqliteCommerce extends SqliteMultiplayer implements City.Port, Industry.Port, Freight.Port, Projects.Port {
     @Override public List<Project> projects() {
         return db().query("SELECT * FROM p19_project ORDER BY (state='OPEN') DESC,id DESC LIMIT 32",
                 r->new Project(r.getLong(1),r.getInt(2),UUID.fromString(r.getString(3)),r.getString(4),r.getInt(5),
@@ -58,5 +58,16 @@ abstract class SqliteCommerce extends SqliteMultiplayer implements Industry.Port
     }
     @Override public void save(Industry.Link l) {
         db().update("INSERT OR REPLACE INTO p21_link VALUES(?,?,?,?,?)",l.seller(),l.buyer(),l.version(),l.partner(),l.state());
+    }
+
+    @Override public List<City.Lot> titles() {
+        return db().query("SELECT * FROM p22_lot ORDER BY id",r->new City.Lot(r.getInt(1),
+                r.getString(2)==null?null:UUID.fromString(r.getString(2)),r.getBoolean(3),r.getLong(4),
+                r.getInt(5),r.getLong(6),r.getString(7)==null?null:UUID.fromString(r.getString(7)),r.getLong(8)));
+    }
+    @Override public void save(City.Lot lot) {
+        db().update("INSERT OR REPLACE INTO p22_lot VALUES(?,?,?,?,?,?,?,?)",lot.id(),
+                lot.owner()==null?null:lot.owner().toString(),lot.road()?1:0,lot.space(),lot.firm(),lot.version(),
+                lot.target()==null?null:lot.target().toString(),lot.price());
     }
 }

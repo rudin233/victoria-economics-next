@@ -2,6 +2,12 @@
 
 > [现行基础经济专项](../design/VE-Economic-Foundation-016.md)优先。0.13 起停止闲置衰退，原条文及数据保留追踪。
 
+## 0.18～0.22 隔离试玩
+
+[地下与矿石](VE-Underground-Expedition-018.md) · [工程](VE-Project-019.md) · [货运](VE-Freight-020.md) · [园区](VE-Industry-021.md) · [城市](VE-City-022.md)
+
+[0.20 冻结](../testing/Prototype-020.md) · [0.22 候选](../testing/Prototype-022.md) · [跨资源边界](../decisions/prototype-commercial.md)。参数仅供试玩，未完成人工验收。
+
 ## 0.17 多人原型
 
 [实现范围与状态](VE-Multiplayer-017.md) · [双边谈判确认稿](VE-Minimum-Multiplayer-Prototype-017-Proposal.md) · [共享研发确认稿](VE-Shared-Research-Board-Design-Proposal.md) · [试玩与验证](../testing/Prototype-017.md)

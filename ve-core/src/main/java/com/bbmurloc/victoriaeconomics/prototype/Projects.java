@@ -93,7 +93,7 @@ public final class Projects {
             long next=version;
             if(op.equals("cancel") || op.equals("select") || op.equals("approve"))
                 require(grant(buyer).equals(p.grant) || op.equals("cancel"),"tradeAuthority");
-            if(op.equals("select") || op.equals("cancel") || old!=null && old.selected && (op.equals("pack") || op.equals("drop"))) {
+            if(op.equals("select") || op.equals("cancel") || op.equals("pack") || op.equals("drop")) {
                 signed=false;
                 next=tx.sequence();
                 for(var pack:packs) if(pack.signed) store.save(change(pack,pack.selected,false,null));

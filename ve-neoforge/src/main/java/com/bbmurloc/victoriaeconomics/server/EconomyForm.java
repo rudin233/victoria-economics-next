@@ -211,7 +211,8 @@ final class EconomyForm {
                 .append("\nequity|votes|").append(firm.round)
                 .append("\nequity|sellheld|").append(reserved)
                 .append("\nequity|last|").append(fills.isEmpty() ? "—" : coins(fills.getFirst().price()));
-        if (!fills.isEmpty()) {
+        if(fills.isEmpty()) out.append("\nequity|fewPrices|—");
+        else {
             out.append("\nequity|chart|");
             for (Fill fill : fills.reversed()) out.append(fill.price()).append(",");
         }

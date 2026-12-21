@@ -25,7 +25,18 @@ final class Production {
 
     boolean valid(Site site) { return site != null && sites != null && sites.test(site); }
 
-    Production(PrototypeRepository store, ActorService actors, Accounting money, Inventory stock, Settlement market, java.util.function.Predicate<Site> sites) {
+    final java.util.function.Supplier<City.Survey> survey;
+
+    private boolean usable(Machine machine) {
+        return valid(machine.site()) && permits(machine.company(),machine.site());
+    }
+
+    boolean permits(int firm,Site site) {
+        return City.permits(store,actors,survey.get(),firm,site);
+    }
+
+    Production(PrototypeRepository store, ActorService actors, Accounting money, Inventory stock, Settlement market, java.util.function.Predicate<Site> sites,java.util.function.Supplier<City.Survey> survey) {
+        this.survey=survey;
         this.sites = sites;
         this.store = store;
         this.actors = actors;
@@ -79,7 +90,7 @@ final class Production {
         long wages = 0;
         for (Company f : firms) {
             boolean ready = machines.stream().filter(m -> m.company() == f.number && m.working())
-                    .allMatch(m -> valid(m.site()));
+                    .allMatch(m -> usable(m));
             wages += finish(tx, f, r.residents(), ready);
         }
         var sellers = ProductionPolicy.offers(firms.stream()
@@ -92,13 +103,13 @@ final class Production {
             boolean suspended = store.active(f.actor).isPresent();
             var assets = machines.stream().filter(m -> m.company() == f.number).toList();
             if (suspended) continue;
-            var ready = assets.stream().filter(m -> m.health() > 0 && valid(m.site()) && m.credit() + m.health() >= 100).toList();
+            var ready = assets.stream().filter(m -> m.health() > 0 && usable(m) && m.credit() + m.health() >= 100).toList();
             int possible = f.number <= 2 || f.local() ? 1 : ready.size();
             int output = f.output();
             int lines = f.policy.scale(possible, output, stock.position(key(f.actor, f.sector.good)).total());
             if (!f.plan.running()) f.reason("已停产");
             else if (possible == 0) f.reason(assets.stream().anyMatch(m -> m.site() != null &&
-                    (!valid(m.site()) || m.health() == 0)) ? "Check site" : "No capacity");
+                    (!usable(m) || m.health() == 0)) ? "Check site" : "No capacity");
             else if (lines == 0) f.reason("At target");
             int used = 0;
             while (lines > 0 && used == 0) {
@@ -111,7 +122,7 @@ final class Production {
             for (Machine m : assets) {
                 boolean working = ready.contains(m) && ready.indexOf(m) < used / f.workers();
                 int credit = m.credit();
-                if (!valid(m.site()) || m.health() == 0) credit = 0;
+                if (!usable(m) || m.health() == 0) credit = 0;
                 else if (working) credit += m.health() - 100;
                 else if (f.plan.running() && credit + m.health() < 100) credit += m.health();
                 store.save(new Machine(m.id(), f.number, m.site(), m.cost(), m.idle(), m.health(), credit, working));
@@ -417,7 +428,7 @@ final class Production {
     private void replenish(Execution tx, Company buyer, java.util.List<Company> all, UUID treasury) {
         if (buyer.plan.reason().equals("No manager") || buyer.plan.reason().equals("At target") || buyer.plan.reason().equals("成品仓满")) return;
         int lines = buyer.number <= 2 ? 1 : (int) store.machines().stream()
-                .filter(m -> m.company() == buyer.number && valid(m.site()) && m.health() > 0).count();
+                .filter(m -> m.company() == buyer.number && usable(m) && m.health() > 0).count();
         lines = buyer.policy.scale(lines, buyer.output(), stock.position(key(buyer.actor, buyer.sector.good)).total()
                 + store.active(buyer.actor).map(Batch::output).orElse(0L));
         if (lines == 0) return;

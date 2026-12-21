@@ -8,6 +8,7 @@ import com.bbmurloc.victoriaeconomics.inventory.Inventory;
 import com.bbmurloc.victoriaeconomics.settlement.Settlement;
 import com.bbmurloc.victoriaeconomics.inventory.Inventory.Key;
 import com.bbmurloc.victoriaeconomics.prototype.Prototype;
+import com.bbmurloc.victoriaeconomics.prototype.City;
 import com.bbmurloc.victoriaeconomics.prototype.Prototype.Action;
 import com.bbmurloc.victoriaeconomics.prototype.PrototypeRepository.Share;
 import com.bbmurloc.victoriaeconomics.prototype.Scenario.Sector;
@@ -47,8 +48,9 @@ class PrototypeTest {
         final Inventory inventory = new Inventory(actors, goods, new SqliteInventory(db));
         final Settlement settlement = new Settlement(actors, funds, inventory, goods, new SqliteSettlement(db));
         final java.util.Set<Site> sites = new java.util.HashSet<>();
+        City.Survey survey=City.Survey.CLOSED;
         final Prototype game = new Prototype(new SqlitePrototype(db,commercial), actors, funds, inventory, settlement,
-                integrated ? sites::contains : null);
+                integrated ? sites::contains : null,()->survey);
         long interruptAfter = -1;
         final EconomicScheduler scheduler = new EconomicScheduler(db, new SqliteEconomicTimeStore(db),
                 Map.of(Prototype.CYCLE, new EconomicScheduler.Handler(1,(tx, occurrence) -> {

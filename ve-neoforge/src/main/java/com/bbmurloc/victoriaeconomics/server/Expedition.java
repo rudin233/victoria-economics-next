@@ -27,7 +27,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 @EventBusSubscriber(modid="victoria_economics",value=net.neoforged.api.distmarker.Dist.DEDICATED_SERVER)
-final class Expedition {
+public final class Expedition {
     static final ResourceKey<Level> CAVE=ResourceKey.create(Registries.DIMENSION,
             ResourceLocation.fromNamespaceAndPath("victoria_economics","depths"));
     static final BlockPos GATE=new BlockPos(0,80,0);
@@ -49,7 +49,7 @@ final class Expedition {
     static String status() { return generation+" / "+(ready?"✓":"…"); }
     static String admin(MinecraftServer server,int expected) {
         if(expected>0) {
-            if(expected!=generation || !ready || !visitors.isEmpty() || !server.getLevel(CAVE).players().isEmpty())
+            if(!Cavern.canRotate(generation,expected,ready,visitors,server.getLevel(CAVE).players().size()))
                 return "拒绝轮换，请先撤离并核对世代 "+visitors;
             begin();
         }
@@ -146,6 +146,14 @@ final class Expedition {
         if(protectedArea(l,e.getPos()) || l.dimension()!=CAVE && (b==Blocks.IRON_ORE || b==Blocks.COAL_ORE
                 || b==Blocks.DEEPSLATE_IRON_ORE || b==Blocks.DEEPSLATE_COAL_ORE || b==Blocks.RAW_IRON_BLOCK))
             e.setCanceled(true);
+    }
+    @SubscribeEvent public static void explosion(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate e) {
+        if(file!=null&&e.getLevel() instanceof ServerLevel level)
+            e.getAffectedBlocks().removeIf(p->protectedArea(level,p));
+    }
+    @SubscribeEvent public static void piston(net.neoforged.neoforge.event.level.PistonEvent.Pre e) {
+        if(file==null||!(e.getLevel() instanceof ServerLevel level)) return;
+        if(level.dimension()==CAVE||level.dimension()==Level.OVERWORLD&&GATE.closerThan(e.getPos(),26)) e.setCanceled(true);
     }
     @SubscribeEvent public static void hurt(LivingIncomingDamageEvent e) {
         if(file!=null && e.getEntity() instanceof ServerPlayer p && p.level().dimension()==CAVE &&

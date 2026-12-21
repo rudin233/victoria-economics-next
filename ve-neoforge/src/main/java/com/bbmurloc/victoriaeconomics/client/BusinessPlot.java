@@ -53,6 +53,12 @@ final class BusinessPlot extends UIElement {
             int a=x+plot.x(link.from(),w),b=y+plot.y(link.from(),h);
             int u=x+plot.x(link.to(),w),v=y+plot.y(link.to(),h);
             line(g,a,b,u,v,hover==n+i?GOLD:AQUA);
+            if(link.label().contains("→")) {
+                double angle=Math.atan2(v-b,u-a);
+                int tipX=(a+3*u)/4,tipY=(b+3*v)/4;
+                for(int side:new int[]{-1,1})
+                    line(g,tipX,tipY,tipX-(int)(9*Math.cos(angle+side*0.55)),tipY-(int)(9*Math.sin(angle+side*0.55)),GOLD);
+            }
             g.drawCenteredString(font,link.label(),(a+u)/2,(b+v)/2-6,0xffffffff);
         }
         for(int i=0;i<n;i++) {
@@ -79,7 +85,7 @@ final class BusinessPlot extends UIElement {
                 default -> {}
             }
         }
-        if(hover>=0 && plot.kind()==Plot.Kind.PRICE)
+        if(hover>=0 && (plot.kind()==Plot.Kind.PRICE||plot.kind()==Plot.Kind.BAR))
             g.drawString(font,plot.labels().get(hover),x+3,y+2,GOLD);
     }
 }
